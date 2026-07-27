@@ -624,6 +624,114 @@ input:checked + .slider::before {
   border-color: var(--border-light);
 }
 
+.keyboard-container {
+  display: flex;
+  gap: 12px;
+  justify-content: center;
+  padding: 10px 0;
+  overflow-x: auto;
+}
+
+.keyboard-main,
+.keyboard-numpad {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.keyboard-row {
+  display: flex;
+  gap: 3px;
+}
+
+.key-spacer {
+  flex-shrink: 0;
+}
+
+.kb-key {
+  height: 36px;
+  min-width: 36px;
+  padding: 0 6px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  color: var(--text-primary);
+  font-size: 10px;
+  cursor: pointer;
+  transition: all 0.15s;
+  text-align: center;
+  user-select: none;
+  font-family: 'Consolas', 'Monaco', monospace;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 3px;
+  flex-shrink: 0;
+  position: relative;
+}
+
+.kb-key::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: var(--border-light);
+  opacity: 0.5;
+}
+
+.kb-key:hover {
+  background: var(--bg-tertiary);
+  border-color: var(--border-light);
+  transform: translateY(-1px);
+}
+
+.kb-key.selected {
+  background: var(--danger-dim);
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+.kb-key.selected::before {
+  background: var(--danger);
+  opacity: 0.6;
+}
+
+.kb-key.dimmed {
+  opacity: 0.3;
+  pointer-events: none;
+}
+
+.layout-toggle {
+  display: flex;
+  gap: 4px;
+  background: var(--bg-tertiary);
+  padding: 3px;
+  border: 1px solid var(--border);
+}
+
+.layout-btn {
+  padding: 4px 10px;
+  background: transparent;
+  border: none;
+  color: var(--text-secondary);
+  font-size: 11px;
+  cursor: pointer;
+  transition: all 0.2s;
+  font-family: 'Consolas', 'Monaco', monospace;
+  letter-spacing: 0.5px;
+}
+
+.layout-btn:hover {
+  color: var(--text-primary);
+}
+
+.layout-btn.active {
+  background: var(--accent-dim);
+  color: var(--accent);
+  border: 1px solid var(--border-accent);
+}
+
 .keys-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(75px, 1fr));

@@ -101,6 +101,10 @@ function getCurrentStatus() {
   };
 }
 
+function isGameRunning() {
+  return !!currentGameProcess;
+}
+
 module.exports = {
   setTargetProcesses,
   setCheckInterval,
@@ -109,5 +113,6 @@ module.exports = {
   checkOnce,
   startDetection,
   stopDetection,
-  getCurrentStatus
+  getCurrentStatus,
+  isGameRunning
 };

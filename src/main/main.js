@@ -5,9 +5,11 @@ const { installHook, uninstallHook, setBlockedKeys, setBlockedCombos, getHookSta
 const processDetector = require('./processDetector');
 const { GAME_PRESETS, getAllPresets, getPreset } = require('../shared/gamePresets');
 const { getAllKeys, CATEGORIES, getKeyName } = require('../shared/keyCodes');
+const { getTklLayout, getNumpadLayout, getLayoutPresets } = require('../shared/keyboardLayout');
 
 let mainWindow = null;
 let autoModeEnabled = false;
+let globalModeEnabled = false;
 let currentPresetId = null;
 
 function getConfigPath() {
@@ -29,6 +31,7 @@ function loadConfig() {
     enabled: false,
     autoMode: false,
     autoStart: false,
+    globalMode: false,
     currentPreset: null,
     minimizeToTray: true
   };
@@ -60,7 +63,7 @@ function createWindow() {
       nodeIntegration: false
     },
     icon: path.join(__dirname, '../../assets/delta-force-icon.jpg'),
-    title: '战术按键屏蔽系统'
+    title: '哨兵助手'
   });
 
   mainWindow.setMenuBarVisibility(false);
@@ -100,31 +103,18 @@ function applyPreset(presetId) {
 function setupProcessDetector() {
   processDetector.onGameDetected((processName) => {
     console.log('检测到游戏进程:', processName);
-    if (autoModeEnabled) {
-      const config = loadConfig();
-      const keys = config.blockedKeys || [];
-      const combos = config.blockedCombos || [];
-      if ((keys.length > 0 || combos.length > 0) && !getHookStatus().active) {
-        setBlockedKeys(keys);
-        setBlockedCombos(combos);
-        installHook();
-        if (mainWindow) {
-          mainWindow.webContents.send('game-detected', processName);
-          mainWindow.webContents.send('hook-status-changed', getHookStatus());
-        }
-      }
+    if (mainWindow) {
+      mainWindow.webContents.send('game-detected', processName);
     }
+    updateHookState();
   });
 
   processDetector.onGameExited((processName) => {
     console.log('游戏进程退出:', processName);
-    if (autoModeEnabled) {
-      uninstallHook();
-      if (mainWindow) {
-        mainWindow.webContents.send('game-exited', processName);
-        mainWindow.webContents.send('hook-status-changed', getHookStatus());
-      }
+    if (mainWindow) {
+      mainWindow.webContents.send('game-exited', processName);
     }
+    updateHookState();
   });
 }
 
@@ -142,6 +132,36 @@ function updateAutoModeTargets() {
   processDetector.setTargetProcesses(processNames);
 }
 
+function updateHookState() {
+  const config = loadConfig();
+  const keys = config.blockedKeys || [];
+  const combos = config.blockedCombos || [];
+  const hasBlocking = keys.length > 0 || combos.length > 0;
+  const status = getHookStatus();
+
+  let shouldBeActive = false;
+
+  if (globalModeEnabled) {
+    shouldBeActive = hasBlocking;
+  } else if (autoModeEnabled && processDetector.isGameRunning()) {
+    shouldBeActive = hasBlocking;
+  } else if (config.enabled) {
+    shouldBeActive = hasBlocking;
+  }
+
+  if (shouldBeActive && !status.active) {
+    setBlockedKeys(keys);
+    setBlockedCombos(combos);
+    installHook();
+  } else if (!shouldBeActive && status.active) {
+    uninstallHook();
+  }
+
+  if (mainWindow) {
+    mainWindow.webContents.send('hook-status-changed', getHookStatus());
+  }
+}
+
 app.whenReady().then(() => {
   createWindow();
   setupProcessDetector();
@@ -149,8 +169,8 @@ app.whenReady().then(() => {
   const config = loadConfig();
   const savedKeys = config.blockedKeys || [];
   const savedCombos = config.blockedCombos || [];
-  const enabled = config.enabled || false;
   autoModeEnabled = config.autoMode || false;
+  globalModeEnabled = config.globalMode || false;
   currentPresetId = config.currentPreset || null;
 
   if (config.autoStart) {
@@ -171,9 +191,7 @@ app.whenReady().then(() => {
     setBlockedCombos(savedCombos);
   }
 
-  if (enabled && (savedKeys.length > 0 || savedCombos.length > 0)) {
-    installHook();
-  }
+  updateHookState();
 
   if (autoModeEnabled) {
     processDetector.startDetection();
@@ -202,6 +220,17 @@ ipcMain.handle('get-categories', () => {
   return CATEGORIES;
 });
 
+ipcMain.handle('get-keyboard-layout', (event, type) => {
+  if (type === 'numpad') {
+    return getNumpadLayout();
+  }
+  return getTklLayout();
+});
+
+ipcMain.handle('get-layout-presets', () => {
+  return getLayoutPresets();
+});
+
 ipcMain.handle('get-key-name', (event, vkCode) => {
   return getKeyName(vkCode);
 });
@@ -214,6 +243,7 @@ ipcMain.handle('get-config', () => {
     enabled: config.enabled || false,
     autoMode: config.autoMode || false,
     autoStart: config.autoStart || false,
+    globalMode: config.globalMode || false,
     currentPreset: config.currentPreset || null,
     minimizeToTray: config.minimizeToTray !== false,
     hookActive: getHookStatus().active,
@@ -231,17 +261,8 @@ ipcMain.handle('apply-preset', (event, presetId) => {
     return { success: false, error: '预设不存在' };
   }
 
-  const config = loadConfig();
-  const enabled = config.enabled || false;
-  const hasKeys = result.keys.length > 0 || (result.combos && result.combos.length > 0);
-
-  if (enabled && hasKeys && !getHookStatus().active) {
-    installHook();
-  } else if ((!enabled || !hasKeys) && getHookStatus().active) {
-    uninstallHook();
-  }
-
   updateAutoModeTargets();
+  updateHookState();
 
   return {
     success: true,
@@ -260,14 +281,7 @@ ipcMain.handle('set-blocked-keys', (event, keys) => {
   setBlockedKeys(keys);
   currentPresetId = null;
 
-  const status = getHookStatus();
-  const combos = config.blockedCombos || [];
-  const hasBlocking = keys.length > 0 || combos.length > 0;
-  if (status.active && !hasBlocking) {
-    uninstallHook();
-  } else if (!status.active && hasBlocking && (config.enabled || false)) {
-    installHook();
-  }
+  updateHookState();
 
   return { success: true, hookActive: getHookStatus().active };
 });
@@ -278,14 +292,7 @@ ipcMain.handle('set-blocked-combos', (event, combos) => {
   saveConfig(config);
   setBlockedCombos(combos);
 
-  const status = getHookStatus();
-  const keys = config.blockedKeys || [];
-  const hasBlocking = keys.length > 0 || combos.length > 0;
-  if (status.active && !hasBlocking) {
-    uninstallHook();
-  } else if (!status.active && hasBlocking && (config.enabled || false)) {
-    installHook();
-  }
+  updateHookState();
 
   return { success: true, hookActive: getHookStatus().active };
 });
@@ -294,18 +301,10 @@ ipcMain.handle('toggle-enabled', (event, enabled) => {
   const config = loadConfig();
   config.enabled = enabled;
   saveConfig(config);
-  const blockedKeys = config.blockedKeys || [];
-  const blockedCombos = config.blockedCombos || [];
 
-  if (enabled && (blockedKeys.length > 0 || blockedCombos.length > 0)) {
-    setBlockedKeys(blockedKeys);
-    setBlockedCombos(blockedCombos);
-    const result = installHook();
-    return { success: result, hookActive: getHookStatus().active };
-  } else {
-    uninstallHook();
-    return { success: true, hookActive: false };
-  }
+  updateHookState();
+
+  return { success: true, hookActive: getHookStatus().active };
 });
 
 ipcMain.handle('toggle-auto-mode', (event, enabled) => {
@@ -321,12 +320,28 @@ ipcMain.handle('toggle-auto-mode', (event, enabled) => {
     processDetector.checkOnce();
   } else {
     processDetector.stopDetection();
+    updateHookState();
   }
 
   return {
     success: true,
     autoMode: enabled,
     detectorStatus: processDetector.getCurrentStatus()
+  };
+});
+
+ipcMain.handle('toggle-global-mode', (event, enabled) => {
+  const config = loadConfig();
+  config.globalMode = enabled;
+  globalModeEnabled = enabled;
+  saveConfig(config);
+
+  updateHookState();
+
+  return {
+    success: true,
+    globalMode: enabled,
+    hookActive: getHookStatus().active
   };
 });
 

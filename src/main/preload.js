@@ -13,12 +13,15 @@ try {
     getHookStatus: () => ipcRenderer.invoke('get-hook-status'),
     getAllKeys: () => ipcRenderer.invoke('get-all-keys'),
     getCategories: () => ipcRenderer.invoke('get-categories'),
+    getKeyboardLayout: (type) => ipcRenderer.invoke('get-keyboard-layout', type),
+    getLayoutPresets: () => ipcRenderer.invoke('get-layout-presets'),
     getKeyName: (vkCode) => ipcRenderer.invoke('get-key-name', vkCode),
 
     getAllPresets: () => ipcRenderer.invoke('get-all-presets'),
     applyPreset: (presetId) => ipcRenderer.invoke('apply-preset', presetId),
     toggleAutoMode: (enabled) => ipcRenderer.invoke('toggle-auto-mode', enabled),
     toggleAutoStart: (enabled) => ipcRenderer.invoke('toggle-auto-start', enabled),
+    toggleGlobalMode: (enabled) => ipcRenderer.invoke('toggle-global-mode', enabled),
     getDetectorStatus: () => ipcRenderer.invoke('get-detector-status'),
     checkGameRunning: () => ipcRenderer.invoke('check-game-running'),
 

@@ -4,6 +4,7 @@ let state = {
   enabled: false,
   autoMode: false,
   autoStart: false,
+  globalMode: false,
   currentPreset: null,
   currentCategory: '全部',
   searchQuery: ''
@@ -13,6 +14,9 @@ let allKeys = [];
 let keyNameMap = {};
 let CATEGORIES = [];
 let allPresets = [];
+let keyboardLayout = [];
+let numpadLayout = [];
+let currentLayout = 'tkl';
 let gameRunning = false;
 let currentGameProcess = null;
 
@@ -31,6 +35,10 @@ document.addEventListener('DOMContentLoaded', async () => {
     console.log('分类列表:', CATEGORIES);
     allPresets = await window.electronAPI.getAllPresets();
     console.log('预设列表:', allPresets.length);
+    keyboardLayout = await window.electronAPI.getKeyboardLayout('tkl');
+    console.log('键盘布局:', keyboardLayout.length, '行');
+    numpadLayout = await window.electronAPI.getKeyboardLayout('numpad');
+    console.log('小键盘布局:', numpadLayout.length, '行');
 
     await loadConfig();
     console.log('配置加载完成');
@@ -39,6 +47,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     renderPresets();
     renderCategoryTabs();
     renderKeys();
+    renderKeyboard();
     renderSelectedKeys();
     updateStatus();
     bindEvents();
@@ -61,14 +70,17 @@ async function loadConfig() {
   state.enabled = config.enabled;
   state.autoMode = config.autoMode;
   state.autoStart = config.autoStart;
+  state.globalMode = config.globalMode || false;
   state.currentPreset = config.currentPreset;
 
   document.getElementById('enableToggle').checked = config.enabled;
   document.getElementById('autoModeToggle').checked = config.autoMode;
   document.getElementById('autoModeToggle2').checked = config.autoMode;
   document.getElementById('autoStartToggle').checked = config.autoStart;
+  document.getElementById('globalModeToggle').checked = state.globalMode;
 
   updateAutoStatus(config.detectorStatus);
+  updateStatus();
 }
 
 function setupTabs() {
@@ -128,6 +140,7 @@ async function applyPreset(presetId) {
 
     renderPresets();
     renderKeys();
+    updateKeyboardSelection();
     renderSelectedKeys();
     updateStatus();
     updatePresetTag();
@@ -213,6 +226,119 @@ function renderKeys() {
   });
 }
 
+function renderKeyboard() {
+  const mainContainer = document.getElementById('keyboardMain');
+  const numpadContainer = document.getElementById('keyboardNumpad');
+
+  let mainHtml = '';
+  keyboardLayout.forEach(row => {
+    mainHtml += '<div class="keyboard-row">';
+    row.keys.forEach(key => {
+      if (key.spacer) {
+        mainHtml += `<div class="key-spacer" style="width: ${key.width * 40}px;"></div>`;
+      } else {
+        const isSelected = state.blockedKeys.has(key.vk);
+        const isDimmed = state.searchQuery && !matchesSearch(key.vk, key.label);
+        mainHtml += `
+          <button class="kb-key ${isSelected ? 'selected' : ''} ${isDimmed ? 'dimmed' : ''}"
+                  data-vk="${key.vk}"
+                  style="width: ${key.width * 40}px; ${key.height ? `height: ${key.height * 40}px;` : ''}"
+                  title="${getKeyName(key.vk)}">
+            ${key.label}
+          </button>
+        `;
+      }
+    });
+    mainHtml += '</div>';
+  });
+  mainContainer.innerHTML = mainHtml;
+
+  let numpadHtml = '';
+  numpadLayout.forEach(row => {
+    numpadHtml += '<div class="keyboard-row">';
+    row.keys.forEach(key => {
+      if (key.spacer) {
+        numpadHtml += `<div class="key-spacer" style="width: ${key.width * 40}px;"></div>`;
+      } else {
+        const isSelected = state.blockedKeys.has(key.vk);
+        const isDimmed = state.searchQuery && !matchesSearch(key.vk, key.label);
+        numpadHtml += `
+          <button class="kb-key ${isSelected ? 'selected' : ''} ${isDimmed ? 'dimmed' : ''}"
+                  data-vk="${key.vk}"
+                  style="width: ${key.width * 40}px; ${key.height ? `height: ${key.height * 40}px;` : ''}"
+                  title="${getKeyName(key.vk)}">
+            ${key.label}
+          </button>
+        `;
+      }
+    });
+    numpadHtml += '</div>';
+  });
+  numpadContainer.innerHTML = numpadHtml;
+
+  bindKeyboardEvents();
+}
+
+function matchesSearch(vkCode, label) {
+  if (!state.searchQuery) return true;
+  const query = state.searchQuery.toLowerCase();
+  const keyName = getKeyName(vkCode).toLowerCase();
+  return keyName.includes(query) || label.toLowerCase().includes(query);
+}
+
+function bindKeyboardEvents() {
+  document.querySelectorAll('.kb-key').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const vkCode = parseInt(btn.dataset.vk);
+      toggleKey(vkCode);
+    });
+  });
+}
+
+function updateKeyboardSelection() {
+  document.querySelectorAll('.kb-key').forEach(btn => {
+    const vkCode = parseInt(btn.dataset.vk);
+    if (state.blockedKeys.has(vkCode)) {
+      btn.classList.add('selected');
+    } else {
+      btn.classList.remove('selected');
+    }
+    if (state.searchQuery) {
+      const label = btn.textContent;
+      if (matchesSearch(vkCode, label)) {
+        btn.classList.remove('dimmed');
+      } else {
+        btn.classList.add('dimmed');
+      }
+    } else {
+      btn.classList.remove('dimmed');
+    }
+  });
+}
+
+function switchLayout(layout) {
+  currentLayout = layout;
+  const keyboardContainer = document.getElementById('keyboardContainer');
+  const keysGrid = document.getElementById('keysGrid');
+  const categoryTabs = document.getElementById('categoryTabs');
+  const numpadContainer = document.getElementById('keyboardNumpad');
+
+  document.querySelectorAll('.layout-btn').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.layout === layout);
+  });
+
+  if (layout === 'grid') {
+    keyboardContainer.style.display = 'none';
+    keysGrid.style.display = 'grid';
+    categoryTabs.style.display = 'flex';
+  } else {
+    keyboardContainer.style.display = 'flex';
+    keysGrid.style.display = 'none';
+    categoryTabs.style.display = 'none';
+    numpadContainer.style.display = layout === 'full' ? 'block' : 'none';
+  }
+}
+
 function renderSelectedKeys() {
   const container = document.getElementById('selectedKeys');
   const countEl = document.getElementById('selectedCount');
@@ -287,6 +413,7 @@ function toggleKey(vkCode) {
   state.currentPreset = null;
   saveBlockedKeys();
   renderKeys();
+  updateKeyboardSelection();
   renderSelectedKeys();
   renderPresets();
   updatePresetTag();
@@ -297,6 +424,7 @@ function removeKey(vkCode) {
   state.currentPreset = null;
   saveBlockedKeys();
   renderKeys();
+  updateKeyboardSelection();
   renderSelectedKeys();
   renderPresets();
   updatePresetTag();
@@ -312,13 +440,15 @@ async function saveBlockedKeys() {
 function updateStatus() {
   const badge = document.getElementById('statusBadge');
   const statusText = badge.querySelector('.status-text');
-  const toggle = document.getElementById('enableToggle');
 
   badge.classList.remove('active', 'auto-active');
 
   const hasBlocking = state.blockedKeys.size > 0 || (state.blockedCombos && state.blockedCombos.length > 0);
 
-  if (state.autoMode && gameRunning) {
+  if (state.globalMode && hasBlocking) {
+    badge.classList.add('active');
+    statusText.textContent = '全局防护';
+  } else if (state.autoMode && gameRunning) {
     badge.classList.add('auto-active');
     statusText.textContent = '作战中';
   } else if (state.enabled && hasBlocking) {
@@ -440,10 +570,32 @@ function bindEvents() {
     }
   });
 
+  const globalModeToggle = document.getElementById('globalModeToggle');
+  globalModeToggle.addEventListener('change', async () => {
+    const enabled = globalModeToggle.checked;
+    const result = await window.electronAPI.toggleGlobalMode(enabled);
+    state.globalMode = enabled;
+    state.enabled = result.hookActive;
+    document.getElementById('enableToggle').checked = result.hookActive;
+    updateStatus();
+    if (enabled) {
+      showToast('全局模式已开启', 'success');
+    } else {
+      showToast('全局模式已关闭');
+    }
+  });
+
   const searchInput = document.getElementById('searchInput');
   searchInput.addEventListener('input', (e) => {
     state.searchQuery = e.target.value;
     renderKeys();
+    updateKeyboardSelection();
+  });
+
+  document.querySelectorAll('.layout-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      switchLayout(btn.dataset.layout);
+    });
   });
 
   const clearBtn = document.getElementById('clearBtn');
@@ -454,6 +606,7 @@ function bindEvents() {
     await saveBlockedKeys();
     await window.electronAPI.setBlockedCombos([]);
     renderKeys();
+    updateKeyboardSelection();
     renderSelectedKeys();
     renderPresets();
     updatePresetTag();
