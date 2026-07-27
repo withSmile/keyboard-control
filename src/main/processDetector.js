@@ -29,6 +29,30 @@ function onGameExited(callback) {
   onGameExitedCallback = callback;
 }
 
+function getAllRunningProcesses() {
+  return new Promise((resolve, reject) => {
+    exec('tasklist /FO CSV /NH', { windowsHide: true }, (error, stdout, stderr) => {
+      if (error) {
+        reject(error);
+        return;
+      }
+
+      const processSet = new Set();
+      stdout.split('\n').forEach(line => {
+        const match = line.match(/"([^"]+)"/);
+        if (match) {
+          const name = match[1];
+          if (name.toLowerCase().endsWith('.exe')) {
+            processSet.add(name);
+          }
+        }
+      });
+
+      resolve(Array.from(processSet).sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase())));
+    });
+  });
+}
+
 function checkProcesses() {
   return new Promise((resolve, reject) => {
     exec('tasklist /FO CSV /NH', { windowsHide: true }, (error, stdout, stderr) => {
@@ -119,5 +143,6 @@ module.exports = {
   startDetection,
   stopDetection,
   getCurrentStatus,
-  isGameRunning
+  isGameRunning,
+  getAllRunningProcesses
 };

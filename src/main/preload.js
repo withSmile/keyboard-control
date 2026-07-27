@@ -29,6 +29,7 @@ try {
     toggleGlobalMode: (enabled) => ipcRenderer.invoke('toggle-global-mode', enabled),
     getDetectorStatus: () => ipcRenderer.invoke('get-detector-status'),
     checkGameRunning: () => ipcRenderer.invoke('check-game-running'),
+    getRunningProcesses: () => ipcRenderer.invoke('get-running-processes'),
 
     onGameDetected: (callback) => {
       ipcRenderer.on('game-detected', (event, processName) => callback(processName));

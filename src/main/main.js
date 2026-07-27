@@ -629,3 +629,12 @@ ipcMain.handle('get-detector-status', () => {
 ipcMain.handle('check-game-running', async () => {
   return await processDetector.checkOnce();
 });
+
+ipcMain.handle('get-running-processes', async () => {
+  try {
+    const processes = await processDetector.getAllRunningProcesses();
+    return { success: true, processes };
+  } catch (error) {
+    return { success: false, error: error.message };
+  }
+});

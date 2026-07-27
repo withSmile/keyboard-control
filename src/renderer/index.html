@@ -51,45 +51,40 @@
     </div>
 
     <div class="tab-content active" id="tab-presets">
-      <section class="auto-mode-section">
-        <div class="toggle-container">
-          <div class="toggle-info">
-            <h2>自动作战模式</h2>
-            <p>检测到游戏自动激活屏蔽，退出自动解除</p>
+      <section class="mode-section">
+        <div class="mode-heading">
+          <div>
+            <h2>拦截模式</h2>
+            <p>选择按键拦截的生效方式</p>
           </div>
-          <label class="switch">
-            <input type="checkbox" id="autoModeToggle">
-            <span class="slider"></span>
-          </label>
+          <div class="mode-segmented" role="radiogroup" aria-label="拦截模式">
+            <button type="button" class="mode-option" data-mode="off" role="radio" aria-checked="false"><strong>关闭</strong><span>不执行拦截</span></button>
+            <button type="button" class="mode-option" data-mode="global" role="radio" aria-checked="false"><strong>全局拦截</strong><span>始终生效</span></button>
+            <button type="button" class="mode-option" data-mode="auto" role="radio" aria-checked="false"><strong>自动作战</strong><span>检测游戏生效</span></button>
+          </div>
         </div>
         <div class="auto-status" id="autoStatus">
           <span class="auto-status-icon">⏳</span>
-          <span class="auto-status-text">系统待机中...</span>
-        </div>
-      </section>
-
-      <section class="control-section">
-        <div class="toggle-container">
-          <div class="toggle-info">
-            <h2>全局拦截</h2>
-            <p>始终启用屏蔽，无需等待游戏启动</p>
-          </div>
-          <label class="switch">
-            <input type="checkbox" id="globalModeToggle">
-            <span class="slider"></span>
-          </label>
+          <span class="auto-status-text">正在读取拦截模式...</span>
         </div>
       </section>
 
       <section class="presets-section">
         <div class="presets-heading">
-          <h3 class="section-title">选择作战预设</h3>
+          <h3 class="section-title">系统预设</h3>
           <div class="preset-heading-actions">
             <button class="preset-btn" id="saveCurrentPresetBtn" hidden>另存为用户预设</button>
+          </div>
+        </div>
+        <div class="preset-groups" id="systemPresetsGrid"></div>
+
+        <div class="presets-heading user-presets-heading">
+          <h3 class="section-title">我的预设</h3>
+          <div class="preset-heading-actions">
             <button class="preset-btn preset-btn-primary" id="createPresetBtn"><span aria-hidden="true">＋</span> 新增预设</button>
           </div>
         </div>
-        <div class="presets-grid" id="presetsGrid"></div>
+        <div class="preset-groups" id="userPresetsGrid"></div>
       </section>
     </div>
 
@@ -174,27 +169,40 @@
             <div><h4>新增个人预设</h4><p>点击“新增预设”创建空白预设，再点击卡片上的“配置”进入按键配置页。</p></div>
           </li>
           <li>
-            <div><h4>修改系统预设</h4><p>先使用“另存为用户预设”生成个人副本，再修改副本中的单键和组合键。</p></div>
-          </li>
-          <li>
-            <div><h4>配置单键</h4><p>点击键盘画面可切换屏蔽状态；也可点击“按键录入”，直接按实体键盘完成添加或移除。</p></div>
-          </li>
-          <li>
-            <div><h4>配置组合键</h4><p>点击“添加组合键”后直接按下完整组合，确认识别结果后添加；也可手动选择修饰键和主键。</p></div>
-          </li>
-          <li>
-            <div><h4>保存与管理</h4><p>修改个人预设后点击“保存预设”。卡片底部可分别执行编辑、删除和配置。</p></div>
-          </li>
-          <li>
-            <div><h4>选择运行模式</h4><p>全局拦截始终执行屏蔽；自动作战模式仅在检测到绑定进程时执行。两种模式互斥，只能开启一个。</p></div>
-          </li>
-          <li>
-            <div><h4>设置自动检测</h4><p>填写游戏运行后在任务管理器“详细信息”中看到的游戏主程序 .exe 文件名，不要填写游戏名称、启动器或安装路径。多个进程使用逗号分隔。</p></div>
-          </li>
-          <li>
-            <div><h4>运行权限与限制</h4><p>游戏以管理员身份运行时，本软件也应使用相同权限启动。Windows 安全序列 Ctrl+Alt+Del 无法被拦截。</p></div>
+            <div><h4>配置并保存</h4><p>在按键配置页选择要屏蔽的按键，点击“保存配置”即可生效。</p></div>
           </li>
         </ol>
+        <div class="usage-more-wrapper">
+          <button type="button" class="usage-toggle-btn" id="usageToggleBtn" aria-expanded="false">
+            <span class="usage-toggle-icon" aria-hidden="true">▸</span>
+            <span>更多操作说明</span>
+          </button>
+          <div class="usage-more-content" id="usageMoreContent" hidden>
+            <ol class="usage-guide" start="4">
+              <li>
+                <div><h4>修改系统预设</h4><p>先使用“另存为用户预设”生成个人副本，再修改副本中的单键和组合键。</p></div>
+              </li>
+              <li>
+                <div><h4>配置单键</h4><p>点击键盘画面可切换屏蔽状态；也可点击“按键录入”，直接按实体键盘完成添加或移除。</p></div>
+              </li>
+              <li>
+                <div><h4>配置组合键</h4><p>点击“添加组合键”后直接按下完整组合，确认识别结果后添加；也可手动选择修饰键和主键。</p></div>
+              </li>
+              <li>
+                <div><h4>保存与管理</h4><p>修改个人预设后点击“保存配置”。卡片底部可分别执行编辑、删除和配置。</p></div>
+              </li>
+              <li>
+                <div><h4>选择运行模式</h4><p>在“关闭、全局拦截、自动作战”中选择一种。全局拦截始终生效；自动作战仅在检测到绑定进程时生效。</p></div>
+              </li>
+              <li>
+                <div><h4>设置自动检测</h4><p>填写游戏运行后在任务管理器“详细信息”中看到的游戏主程序 .exe 文件名，不要填写游戏名称、启动器或安装路径。点击“检测进程”可从当前运行的程序中选择。多个进程使用逗号分隔。</p></div>
+              </li>
+              <li>
+                <div><h4>运行权限与限制</h4><p>游戏以管理员身份运行时，本软件也应使用相同权限启动。Windows 安全序列 Ctrl+Alt+Del 无法被拦截。</p></div>
+              </li>
+            </ol>
+          </div>
+        </div>
       </section>
 
       <section class="settings-section">
@@ -238,8 +246,11 @@
       </label>
       <label class="dialog-field">
         <span>游戏主进程文件名（可选）</span>
-        <input type="text" id="presetProcessesInput" maxlength="400" placeholder="例如：DeltaForce.exe；多个 .exe 用逗号分隔" autocomplete="off">
-        <small class="dialog-field-help">填写任务管理器“详细信息”中的游戏主程序 .exe 文件名，不要填写游戏名称、启动器或安装路径。</small>
+        <div class="process-input-wrapper">
+          <input type="text" id="presetProcessesInput" maxlength="400" placeholder="例如：DeltaForce.exe；多个 .exe 用逗号分隔" autocomplete="off">
+          <button type="button" class="preset-btn" id="detectProcessBtn">检测进程</button>
+        </div>
+        <small class="dialog-field-help">填写任务管理器"详细信息"中的游戏主程序 .exe 文件名，不要填写游戏名称、启动器或安装路径。点击"检测进程"可从当前运行的程序中选择。</small>
       </label>
       <label class="dialog-check" id="presetRulesOption">
         <input type="checkbox" id="presetUseCurrentRules">
@@ -265,6 +276,40 @@
       <div class="preset-dialog-actions">
         <button type="button" class="preset-btn" id="deletePresetCancelBtn">取消</button>
         <button type="button" class="preset-btn preset-btn-danger" id="deletePresetConfirmBtn">删除</button>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog class="preset-dialog process-list-dialog" id="processListDialog">
+    <div class="preset-dialog-form">
+      <div class="preset-dialog-header">
+        <h3>选择运行中的进程</h3>
+        <button type="button" class="dialog-close" id="processListDialogClose" aria-label="关闭">×</button>
+      </div>
+      <div class="process-list-search">
+        <input type="text" id="processSearchInput" placeholder="搜索进程..." autocomplete="off">
+      </div>
+      <div class="process-list" id="processList"></div>
+      <div class="preset-dialog-actions">
+        <button type="button" class="preset-btn" id="processListCancelBtn">取消</button>
+        <button type="button" class="preset-btn preset-btn-primary" id="processListConfirmBtn" disabled>确认选择</button>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog class="preset-dialog confirmation-dialog" id="clearConfigDialog">
+    <div class="preset-dialog-form">
+      <div class="preset-dialog-header">
+        <h3>清空所有配置</h3>
+        <button type="button" class="dialog-close" id="clearConfigDialogClose" aria-label="关闭">×</button>
+      </div>
+      <div class="confirmation-copy">
+        <strong>确定要清空所有屏蔽按键吗？</strong>
+        <p>此操作将移除当前配置中的所有单键和组合键，且无法撤销。</p>
+      </div>
+      <div class="preset-dialog-actions">
+        <button type="button" class="preset-btn" id="clearConfigCancelBtn">取消</button>
+        <button type="button" class="preset-btn preset-btn-danger" id="clearConfigConfirmBtn">确认清空</button>
       </div>
     </div>
   </dialog>
