@@ -30,6 +30,8 @@ try {
     getDetectorStatus: () => ipcRenderer.invoke('get-detector-status'),
     checkGameRunning: () => ipcRenderer.invoke('check-game-running'),
     getRunningProcesses: () => ipcRenderer.invoke('get-running-processes'),
+    exportConfig: () => ipcRenderer.invoke('export-config'),
+    importConfig: () => ipcRenderer.invoke('import-config'),
 
     onGameDetected: (callback) => {
       ipcRenderer.on('game-detected', (event, processName) => callback(processName));

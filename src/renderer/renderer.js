@@ -7,7 +7,8 @@ let state = {
   currentPreset: null,
   draftSourcePreset: null,
   currentCategory: '全部',
-  searchQuery: ''
+  searchQuery: '',
+  presetSearchQuery: ''
 };
 
 let allKeys = [];
@@ -40,6 +41,14 @@ function escapeHtml(value) {
     .replaceAll('>', '&gt;')
     .replaceAll('"', '&quot;')
     .replaceAll("'", '&#039;');
+}
+
+function debounce(fn, delay) {
+  let timer = null;
+  return function (...args) {
+    if (timer) clearTimeout(timer);
+    timer = setTimeout(() => fn.apply(this, args), delay);
+  };
 }
 
 document.addEventListener('DOMContentLoaded', async () => {
@@ -197,17 +206,32 @@ function bindPresetCardEvents(container) {
   });
 }
 
+function filterPresets(presets) {
+  const query = state.presetSearchQuery.toLowerCase().trim();
+  if (!query) return presets;
+  return presets.filter(p =>
+    p.name.toLowerCase().includes(query) ||
+    (p.description && p.description.toLowerCase().includes(query)) ||
+    (p.processNames && p.processNames.some(n => n.toLowerCase().includes(query)))
+  );
+}
+
 function renderPresets() {
-  const systemPresets = allPresets.filter(p => !p.isUser);
-  const userPresets = allPresets.filter(p => p.isUser);
+  const systemPresets = filterPresets(allPresets.filter(p => !p.isUser));
+  const userPresets = filterPresets(allPresets.filter(p => p.isUser));
 
   const systemContainer = document.getElementById('systemPresetsGrid');
   const userContainer = document.getElementById('userPresetsGrid');
 
-  systemContainer.innerHTML = systemPresets.map(preset => renderPresetCard(preset)).join('');
+  const hasQuery = state.presetSearchQuery.trim().length > 0;
+
+  systemContainer.innerHTML = systemPresets.length > 0
+    ? systemPresets.map(preset => renderPresetCard(preset)).join('')
+    : `<div class="empty-presets"><p>${hasQuery ? '没有找到匹配的系统预设' : '暂无系统预设'}</p></div>`;
+
   userContainer.innerHTML = userPresets.length > 0
     ? userPresets.map(preset => renderPresetCard(preset)).join('')
-    : `<div class="empty-presets"><p>还没有个人预设</p><span>点击右上角"新增预设"创建第一个</span></div>`;
+    : `<div class="empty-presets"><p>${hasQuery ? '没有找到匹配的个人预设' : '还没有个人预设'}</p><span>${hasQuery ? '试试其他关键词' : '点击右上角"新增预设"创建第一个'}</span></div>`;
 
   bindPresetCardEvents(systemContainer);
   bindPresetCardEvents(userContainer);
@@ -430,6 +454,8 @@ function handleDeletePresetDialogClosed() {
 async function confirmDeleteUserPreset() {
   if (!pendingDeletePresetId) return;
   const presetId = pendingDeletePresetId;
+  const userPresets = allPresets.filter(p => p.isUser);
+  const deleteIndex = userPresets.findIndex(p => p.id === presetId);
   const confirmButton = document.getElementById('deletePresetConfirmBtn');
   confirmButton.disabled = true;
   const result = await window.electronAPI.deleteUserPreset(presetId);
@@ -451,6 +477,17 @@ async function confirmDeleteUserPreset() {
   updatePresetTag();
   updateStatus();
   showToast('用户预设已删除');
+  requestAnimationFrame(() => {
+    const remainingUserPresets = allPresets.filter(p => p.isUser);
+    if (remainingUserPresets.length > 0) {
+      const focusIndex = Math.min(deleteIndex, remainingUserPresets.length - 1);
+      const targetPresetId = remainingUserPresets[focusIndex].id;
+      const targetCard = document.querySelector(`#userPresetsGrid .preset-card[data-preset="${targetPresetId}"]`);
+      if (targetCard) targetCard.focus();
+    } else {
+      document.getElementById('createPresetBtn').focus();
+    }
+  });
 }
 
 async function applyPreset(presetId, options = {}) {
@@ -723,11 +760,13 @@ function switchLayout(layout) {
 function renderSelectedKeys() {
   const container = document.getElementById('selectedKeys');
   const countEl = document.getElementById('selectedCount');
+  const clearBtn = document.getElementById('clearBtn');
   const keys = Array.from(state.blockedKeys);
   const combos = state.blockedCombos || [];
   const totalCount = keys.length + combos.length;
 
   countEl.textContent = totalCount;
+  clearBtn.disabled = totalCount === 0;
 
   if (totalCount === 0) {
     container.innerHTML = `
@@ -928,7 +967,7 @@ async function addCombo(event) {
 
   state.blockedCombos = [...state.blockedCombos, combo];
   markPresetModified();
-  await window.electronAPI.setBlockedCombos(state.blockedCombos, state.draftSourcePreset);
+  debouncedSaveBlockedCombos();
   closeComboDialog();
   renderSelectedKeys();
   renderPresets();
@@ -937,11 +976,11 @@ async function addCombo(event) {
   showToast(`已添加 ${combo.name}`, 'success');
 }
 
-async function removeCombo(index) {
+function removeCombo(index) {
   if (!Number.isInteger(index) || index < 0 || index >= state.blockedCombos.length) return;
   state.blockedCombos = state.blockedCombos.filter((_, itemIndex) => itemIndex !== index);
   markPresetModified();
-  await window.electronAPI.setBlockedCombos(state.blockedCombos, state.draftSourcePreset);
+  debouncedSaveBlockedCombos();
   renderSelectedKeys();
   renderPresets();
   updatePresetTag();
@@ -956,7 +995,7 @@ function toggleKey(vkCode) {
   } else {
     state.blockedKeys.add(vkCode);
   }
-  saveBlockedKeys();
+  debouncedSaveBlockedKeys();
   renderKeys();
   updateKeyboardSelection();
   renderSelectedKeys();
@@ -968,7 +1007,7 @@ function removeKey(vkCode) {
   if (!ensureEditableConfiguration()) return;
   markPresetModified();
   state.blockedKeys.delete(vkCode);
-  saveBlockedKeys();
+  debouncedSaveBlockedKeys();
   renderKeys();
   updateKeyboardSelection();
   renderSelectedKeys();
@@ -980,6 +1019,14 @@ async function saveBlockedKeys() {
   const result = await window.electronAPI.setBlockedKeys(Array.from(state.blockedKeys), state.draftSourcePreset);
   updateStatus();
 }
+
+const debouncedSaveBlockedKeys = debounce(() => {
+  saveBlockedKeys();
+}, 300);
+
+const debouncedSaveBlockedCombos = debounce(() => {
+  window.electronAPI.setBlockedCombos(state.blockedCombos, state.draftSourcePreset);
+}, 300);
 
 function updateStatus() {
   const badge = document.getElementById('statusBadge');
@@ -1067,12 +1114,25 @@ function setupGameListeners() {
   });
 }
 
+const toastQueue = [];
+let toastShowing = false;
+
 function showToast(message, type = 'success') {
+  toastQueue.push({ message, type });
+  processToastQueue();
+}
+
+function processToastQueue() {
+  if (toastShowing || toastQueue.length === 0) return;
+  const { message, type } = toastQueue.shift();
   const toast = document.getElementById('toast');
   toast.textContent = message;
   toast.className = `toast show ${type}`;
+  toastShowing = true;
   setTimeout(() => {
     toast.classList.remove('show');
+    toastShowing = false;
+    setTimeout(processToastQueue, 200);
   }, 2500);
 }
 
@@ -1087,6 +1147,13 @@ function bindEvents() {
   });
 
   document.getElementById('createPresetBtn').addEventListener('click', () => openPresetDialog());
+
+  const presetSearchInput = document.getElementById('presetSearchInput');
+  const handlePresetSearch = debounce((e) => {
+    state.presetSearchQuery = e.target.value;
+    renderPresets();
+  }, 150);
+  presetSearchInput.addEventListener('input', handlePresetSearch);
   document.getElementById('saveCurrentPresetBtn').addEventListener('click', saveCurrentRulesToPreset);
   document.getElementById('saveDraftPresetBtn').addEventListener('click', saveCurrentRulesToPreset);
   document.getElementById('saveKeyConfigBtn').addEventListener('click', saveCurrentRulesToPreset);
@@ -1302,12 +1369,57 @@ function bindEvents() {
     }
   });
 
+  document.getElementById('exportConfigBtn').addEventListener('click', async () => {
+    const btn = document.getElementById('exportConfigBtn');
+    btn.disabled = true;
+    try {
+      const result = await window.electronAPI.exportConfig();
+      if (result.success) {
+        showToast('配置导出成功', 'success');
+      } else if (!result.canceled) {
+        showToast('导出失败：' + result.error, 'error');
+      }
+    } catch (error) {
+      showToast('导出失败', 'error');
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  document.getElementById('importConfigBtn').addEventListener('click', async () => {
+    const btn = document.getElementById('importConfigBtn');
+    btn.disabled = true;
+    try {
+      const result = await window.electronAPI.importConfig();
+      if (result.success) {
+        state.blockedKeys = new Set(result.config.blockedKeys || []);
+        state.blockedCombos = result.config.blockedCombos || [];
+        updateSavedSnapshot();
+        allPresets = await window.electronAPI.getAllPresets();
+        renderPresets();
+        renderKeys();
+        updateKeyboardSelection();
+        renderSelectedKeys();
+        updateStatus();
+        updatePresetTag();
+        showToast(`配置导入成功（${result.imported} 项）`, 'success');
+      } else if (!result.canceled) {
+        showToast('导入失败：' + result.error, 'error');
+      }
+    } catch (error) {
+      showToast('导入失败', 'error');
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
   const searchInput = document.getElementById('searchInput');
-  searchInput.addEventListener('input', (e) => {
+  const handleSearch = debounce((e) => {
     state.searchQuery = e.target.value;
     renderKeys();
     updateKeyboardSelection();
-  });
+  }, 150);
+  searchInput.addEventListener('input', handleSearch);
 
   document.querySelectorAll('.layout-btn').forEach(btn => {
     btn.addEventListener('click', () => {

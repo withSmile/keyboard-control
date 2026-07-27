@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, screen } = require('electron');
+const { app, BrowserWindow, ipcMain, screen, dialog } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
@@ -392,6 +392,104 @@ ipcMain.handle('get-config', () => {
 
 ipcMain.handle('get-all-presets', () => {
   return getAllAvailablePresets();
+});
+
+ipcMain.handle('export-config', async () => {
+  try {
+    const config = loadConfig();
+    const exportData = {
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      blockedKeys: config.blockedKeys || [],
+      blockedCombos: config.blockedCombos || [],
+      userPresets: (config.userPresets || []).map(p => ({
+        id: p.id,
+        name: p.name,
+        description: p.description,
+        icon: p.icon,
+        processNames: p.processNames,
+        blockedKeys: p.blockedKeys,
+        blockedCombos: p.blockedCombos || []
+      })),
+      settings: {
+        autoStart: config.autoStart || false,
+        minimizeToTray: config.minimizeToTray !== false
+      }
+    };
+
+    const result = await dialog.showSaveDialog(mainWindow, {
+      title: '导出配置',
+      defaultPath: `哨兵助手配置_${new Date().toISOString().slice(0, 10)}.json`,
+      filters: [{ name: 'JSON 配置文件', extensions: ['json'] }]
+    });
+
+    if (result.canceled) return { success: false, canceled: true };
+
+    fs.writeFileSync(result.filePath, JSON.stringify(exportData, null, 2), 'utf-8');
+    return { success: true, filePath: result.filePath };
+  } catch (error) {
+    return { success: false, error: error.message };
+  }
+});
+
+ipcMain.handle('import-config', async () => {
+  try {
+    const result = await dialog.showOpenDialog(mainWindow, {
+      title: '导入配置',
+      filters: [{ name: 'JSON 配置文件', extensions: ['json'] }],
+      properties: ['openFile']
+    });
+
+    if (result.canceled) return { success: false, canceled: true };
+
+    const filePath = result.filePaths[0];
+    const raw = fs.readFileSync(filePath, 'utf-8');
+    const data = JSON.parse(raw);
+
+    if (!data || typeof data !== 'object') {
+      return { success: false, error: '配置文件格式无效' };
+    }
+
+    const config = loadConfig();
+    let imported = 0;
+
+    if (Array.isArray(data.blockedKeys)) {
+      config.blockedKeys = data.blockedKeys;
+      imported++;
+    }
+    if (Array.isArray(data.blockedCombos)) {
+      config.blockedCombos = data.blockedCombos;
+      imported++;
+    }
+    if (Array.isArray(data.userPresets)) {
+      config.userPresets = data.userPresets.map(p => ({
+        id: p.id || `user_${crypto.randomUUID()}`,
+        name: p.name || '未命名预设',
+        description: p.description || '',
+        icon: p.icon || '🎮',
+        isUser: true,
+        processNames: p.processNames || [],
+        blockedKeys: p.blockedKeys || [],
+        blockedCombos: p.blockedCombos || []
+      }));
+      imported++;
+    }
+    if (data.settings && typeof data.settings === 'object') {
+      if (typeof data.settings.minimizeToTray === 'boolean') {
+        config.minimizeToTray = data.settings.minimizeToTray;
+      }
+      imported++;
+    }
+
+    saveConfig(config);
+    setBlockedKeys(config.blockedKeys || []);
+    setBlockedCombos(config.blockedCombos || []);
+    updateHookState();
+
+    return { success: true, imported, config };
+  } catch (error) {
+    return { success: false, error: error.message };
+  }
 });
 
 ipcMain.handle('create-user-preset', async (event, payload) => {

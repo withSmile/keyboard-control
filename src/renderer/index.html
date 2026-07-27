@@ -70,6 +70,9 @@
       </section>
 
       <section class="presets-section">
+        <div class="presets-search-wrapper">
+          <input type="text" id="presetSearchInput" placeholder="搜索预设..." autocomplete="off">
+        </div>
         <div class="presets-heading">
           <h3 class="section-title">系统预设</h3>
           <div class="preset-heading-actions">
@@ -157,6 +160,19 @@
             <span class="slider"></span>
           </label>
         </div>
+      </section>
+
+      <section class="settings-section">
+        <h3 class="section-title">配置管理</h3>
+        <div class="config-actions">
+          <button class="preset-btn" id="exportConfigBtn">
+            <span aria-hidden="true">⬇</span> 导出配置
+          </button>
+          <button class="preset-btn" id="importConfigBtn">
+            <span aria-hidden="true">⬆</span> 导入配置
+          </button>
+        </div>
+        <p class="settings-hint">导出可备份所有预设和屏蔽规则，导入会覆盖当前配置。</p>
       </section>
 
       <section class="settings-section">
