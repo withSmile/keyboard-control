@@ -57,8 +57,8 @@ function createWindow() {
       contextIsolation: true,
       nodeIntegration: false
     },
-    icon: path.join(__dirname, '../renderer/assets/icon.png'),
-    title: '游戏键盘防误触'
+    icon: path.join(__dirname, '../../assets/delta-force-icon.jpg'),
+    title: '战术按键屏蔽系统'
   });
 
   mainWindow.setMenuBarVisibility(false);

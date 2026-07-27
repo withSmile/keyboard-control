@@ -51,12 +51,18 @@ function setupTabs() {
   const tabContents = document.querySelectorAll('.tab-content');
 
   tabBtns.forEach(btn => {
-    btn.addEventListener('click', () => {
-      const tabId = btn.dataset.tab;
+    btn.addEventListener('click', (e) => {
+      const target = e.currentTarget;
+      const tabId = target.dataset.tab;
+      if (!tabId) return;
+      
       tabBtns.forEach(b => b.classList.remove('active'));
       tabContents.forEach(c => c.classList.remove('active'));
-      btn.classList.add('active');
-      document.getElementById('tab-' + tabId).classList.add('active');
+      target.classList.add('active');
+      const content = document.getElementById('tab-' + tabId);
+      if (content) {
+        content.classList.add('active');
+      }
     });
   });
 }
@@ -64,7 +70,7 @@ function setupTabs() {
 function renderPresets() {
   const container = document.getElementById('presetsGrid');
   container.innerHTML = allPresets.map(preset => `
-    <div class="preset-card ${state.currentPreset === preset.id ? 'selected' : ''} ${preset.recommended ? 'recommended' : ''}"
+    <div class="preset-card ${state.currentPreset === preset.id ? 'selected' : ''} ${preset.recommended ? 'recommended' : ''} ${preset.id === 'delta_force' ? 'delta-force' : ''}"
          data-preset="${preset.id}">
       <div class="preset-icon">${preset.icon}</div>
       <h4>${preset.name}</h4>
