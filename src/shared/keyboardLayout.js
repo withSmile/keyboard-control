@@ -86,7 +86,8 @@ const TKL_LAYOUT = [
       { vk: 0xBA, label: '; :', width: 1 },
       { vk: 0xDE, label: '\' "', width: 1 },
       { vk: 0x0D, label: 'Enter', width: 2.25 },
-      { vk: null, label: '', width: 1.25 + 0.25, spacer: true }
+      { vk: null, label: '', width: 0.25, spacer: true },
+      { vk: null, label: '', width: 3, spacer: true }
     ]
   },
   {
@@ -104,9 +105,10 @@ const TKL_LAYOUT = [
       { vk: 0xBE, label: '. >', width: 1 },
       { vk: 0xBF, label: '/ ?', width: 1 },
       { vk: 0xA1, label: 'Shift', width: 2.75 },
-      { vk: null, label: '', width: 0.25 + 1 + 0.25, spacer: true },
+      { vk: null, label: '', width: 0.25, spacer: true },
+      { vk: null, label: '', width: 1, spacer: true },
       { vk: 0x26, label: '↑', width: 1 },
-      { vk: null, label: '', width: 1 + 0.25, spacer: true }
+      { vk: null, label: '', width: 1, spacer: true }
     ]
   },
   {

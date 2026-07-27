@@ -75,7 +75,6 @@ async function loadConfig() {
 
   document.getElementById('enableToggle').checked = config.enabled;
   document.getElementById('autoModeToggle').checked = config.autoMode;
-  document.getElementById('autoModeToggle2').checked = config.autoMode;
   document.getElementById('autoStartToggle').checked = config.autoStart;
   document.getElementById('globalModeToggle').checked = state.globalMode;
 
@@ -226,6 +225,14 @@ function renderKeys() {
   });
 }
 
+function renderKeyLabel(label) {
+  const parts = label.split(' ');
+  if (parts.length === 2 && parts[0].length <= 2 && parts[1].length <= 2) {
+    return `<span class="key-secondary">${parts[1]}</span><span class="key-primary">${parts[0]}</span>`;
+  }
+  return `<span class="key-primary">${label}</span>`;
+}
+
 function renderKeyboard() {
   const mainContainer = document.getElementById('keyboardMain');
   const numpadContainer = document.getElementById('keyboardNumpad');
@@ -242,9 +249,9 @@ function renderKeyboard() {
         mainHtml += `
           <button class="kb-key ${isSelected ? 'selected' : ''} ${isDimmed ? 'dimmed' : ''}"
                   data-vk="${key.vk}"
-                  style="width: ${key.width * 40}px; ${key.height ? `height: ${key.height * 40}px;` : ''}"
+                  style="width: ${key.width * 40}px; ${key.height ? `height: ${key.height * 42 + (key.height - 1) * 3}px;` : ''}"
                   title="${getKeyName(key.vk)}">
-            ${key.label}
+            ${renderKeyLabel(key.label)}
           </button>
         `;
       }
@@ -265,9 +272,9 @@ function renderKeyboard() {
         numpadHtml += `
           <button class="kb-key ${isSelected ? 'selected' : ''} ${isDimmed ? 'dimmed' : ''}"
                   data-vk="${key.vk}"
-                  style="width: ${key.width * 40}px; ${key.height ? `height: ${key.height * 40}px;` : ''}"
+                  style="width: ${key.width * 40}px; ${key.height ? `height: ${key.height * 42 + (key.height - 1) * 3}px;` : ''}"
                   title="${getKeyName(key.vk)}">
-            ${key.label}
+            ${renderKeyLabel(key.label)}
           </button>
         `;
       }
@@ -534,11 +541,9 @@ function bindEvents() {
   });
 
   const autoModeToggle = document.getElementById('autoModeToggle');
-  const autoModeToggle2 = document.getElementById('autoModeToggle2');
 
   async function handleAutoModeChange(checked) {
     autoModeToggle.checked = checked;
-    autoModeToggle2.checked = checked;
     state.autoMode = checked;
     const result = await window.electronAPI.toggleAutoMode(checked);
     updateAutoStatus(result.detectorStatus);
@@ -552,10 +557,6 @@ function bindEvents() {
 
   autoModeToggle.addEventListener('change', () => {
     handleAutoModeChange(autoModeToggle.checked);
-  });
-
-  autoModeToggle2.addEventListener('change', () => {
-    handleAutoModeChange(autoModeToggle2.checked);
   });
 
   const autoStartToggle = document.getElementById('autoStartToggle');
@@ -575,8 +576,6 @@ function bindEvents() {
     const enabled = globalModeToggle.checked;
     const result = await window.electronAPI.toggleGlobalMode(enabled);
     state.globalMode = enabled;
-    state.enabled = result.hookActive;
-    document.getElementById('enableToggle').checked = result.hookActive;
     updateStatus();
     if (enabled) {
       showToast('全局模式已开启', 'success');

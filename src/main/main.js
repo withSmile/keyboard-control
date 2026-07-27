@@ -68,6 +68,7 @@ function createWindow() {
 
   mainWindow.setMenuBarVisibility(false);
   mainWindow.loadFile(path.join(__dirname, '../renderer/index.html'));
+  mainWindow.webContents.openDevTools();
 
   mainWindow.on('closed', () => {
     mainWindow = null;
@@ -143,18 +144,25 @@ function updateHookState() {
 
   if (globalModeEnabled) {
     shouldBeActive = hasBlocking;
+    console.log('[updateHookState] 全局模式启用, hasBlocking:', hasBlocking);
   } else if (autoModeEnabled && processDetector.isGameRunning()) {
     shouldBeActive = hasBlocking;
+    console.log('[updateHookState] 自动模式+游戏运行中, hasBlocking:', hasBlocking);
   } else if (config.enabled) {
     shouldBeActive = hasBlocking;
+    console.log('[updateHookState] 手动激活, hasBlocking:', hasBlocking);
   }
+
+  console.log('[updateHookState] shouldBeActive:', shouldBeActive, '当前active:', status.active);
 
   if (shouldBeActive && !status.active) {
     setBlockedKeys(keys);
     setBlockedCombos(combos);
-    installHook();
+    const result = installHook();
+    console.log('[updateHookState] 安装钩子结果:', result);
   } else if (!shouldBeActive && status.active) {
     uninstallHook();
+    console.log('[updateHookState] 卸载钩子');
   }
 
   if (mainWindow) {
@@ -336,12 +344,19 @@ ipcMain.handle('toggle-global-mode', (event, enabled) => {
   globalModeEnabled = enabled;
   saveConfig(config);
 
+  console.log('[全局模式] 切换为:', enabled);
+  console.log('[全局模式] blockedKeys:', config.blockedKeys);
+  console.log('[全局模式] blockedCombos:', config.blockedCombos);
+
   updateHookState();
+
+  const status = getHookStatus();
+  console.log('[全局模式] 切换后钩子状态:', status);
 
   return {
     success: true,
     globalMode: enabled,
-    hookActive: getHookStatus().active
+    hookActive: status.active
   };
 });
 
