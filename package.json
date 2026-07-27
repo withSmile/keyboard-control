@@ -4,8 +4,12 @@
   "description": "哨兵助手 - 游戏按键屏蔽防误触工具",
   "main": "src/main/main.js",
   "scripts": {
+    "build:native": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-native.ps1",
+    "prestart": "npm run build:native",
     "start": "electron .",
+    "prebuild": "npm run build:native",
     "build": "electron-builder",
+    "prebuild:win": "npm run build:native",
     "build:win": "electron-builder --win",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
@@ -26,9 +30,6 @@
     "electron": "^43.2.0",
     "electron-builder": "^26.15.3"
   },
-  "dependencies": {
-    "koffi": "^3.1.2"
-  },
   "build": {
     "appId": "com.keyboardcontrol.app",
     "productName": "哨兵助手",
@@ -39,15 +40,25 @@
       "src/**/*",
       "package.json"
     ],
+    "extraResources": [
+      {
+        "from": "src/native/KeyboardHookHost.exe",
+        "to": "KeyboardHookHost.exe"
+      }
+    ],
     "win": {
       "target": [
         {
           "target": "nsis",
-          "arch": ["x64"]
+          "arch": [
+            "x64"
+          ]
         },
         {
           "target": "portable",
-          "arch": ["x64"]
+          "arch": [
+            "x64"
+          ]
         }
       ],
       "artifactName": "${productName}-${version}-${arch}.${ext}"

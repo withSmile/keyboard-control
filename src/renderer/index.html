@@ -51,19 +51,6 @@
     </div>
 
     <div class="tab-content active" id="tab-presets">
-      <section class="control-section">
-        <div class="toggle-container">
-          <div class="toggle-info">
-            <h2>手动激活</h2>
-            <p>立即启用当前配置的按键屏蔽</p>
-          </div>
-          <label class="switch">
-            <input type="checkbox" id="enableToggle">
-            <span class="slider"></span>
-          </label>
-        </div>
-      </section>
-
       <section class="auto-mode-section">
         <div class="toggle-container">
           <div class="toggle-info">
@@ -84,7 +71,7 @@
       <section class="control-section">
         <div class="toggle-container">
           <div class="toggle-info">
-            <h2>全局模式</h2>
+            <h2>全局拦截</h2>
             <p>始终启用屏蔽，无需等待游戏启动</p>
           </div>
           <label class="switch">
@@ -95,7 +82,13 @@
       </section>
 
       <section class="presets-section">
-        <h3 class="section-title">选择作战预设</h3>
+        <div class="presets-heading">
+          <h3 class="section-title">选择作战预设</h3>
+          <div class="preset-heading-actions">
+            <button class="preset-btn" id="saveCurrentPresetBtn" hidden>另存为用户预设</button>
+            <button class="preset-btn preset-btn-primary" id="createPresetBtn"><span aria-hidden="true">＋</span> 新增预设</button>
+          </div>
+        </div>
         <div class="presets-grid" id="presetsGrid"></div>
       </section>
     </div>
@@ -106,8 +99,11 @@
           <h3 class="section-title">自定义屏蔽按键</h3>
           <span class="preset-tag" id="currentPresetTag" style="display:none;"></span>
         </div>
+        <div class="preset-draft-notice" id="presetDraftNotice" hidden>
+          <span id="presetDraftNoticeText"></span>
+          <button type="button" class="preset-btn preset-btn-primary" id="saveDraftPresetBtn">另存为用户预设</button>
+        </div>
         <div class="quick-actions">
-          <button class="preset-btn" id="clearBtn">清空配置</button>
           <div class="layout-toggle">
             <button class="layout-btn active" data-layout="tkl">TKL</button>
             <button class="layout-btn" data-layout="full">全尺寸</button>
@@ -123,6 +119,12 @@
         </div>
         <div class="keys-grid" id="keysGrid" style="display:none;"></div>
         <div class="category-tabs" id="categoryTabs" style="display:none;"></div>
+        <div class="keyboard-footer-actions">
+          <button class="preset-btn" id="clearBtn">清空配置</button>
+          <button class="preset-btn" id="saveKeyConfigBtn">保存配置</button>
+          <button class="preset-btn" id="captureKeyBtn">按键录入</button>
+          <button class="preset-btn preset-btn-primary" id="addComboBtn">添加组合键</button>
+        </div>
       </section>
 
       <section class="selected-section">
@@ -163,10 +165,47 @@
       </section>
 
       <section class="settings-section">
+        <h3 class="section-title">使用说明</h3>
+        <ol class="usage-guide">
+          <li>
+            <div><h4>选择预设</h4><p>在“作战预设”中选择系统预设或个人预设。系统预设是只读模板，不能直接覆盖。</p></div>
+          </li>
+          <li>
+            <div><h4>新增个人预设</h4><p>点击“新增预设”创建空白预设，再点击卡片上的“配置”进入按键配置页。</p></div>
+          </li>
+          <li>
+            <div><h4>修改系统预设</h4><p>先使用“另存为用户预设”生成个人副本，再修改副本中的单键和组合键。</p></div>
+          </li>
+          <li>
+            <div><h4>配置单键</h4><p>点击键盘画面可切换屏蔽状态；也可点击“按键录入”，直接按实体键盘完成添加或移除。</p></div>
+          </li>
+          <li>
+            <div><h4>配置组合键</h4><p>点击“添加组合键”后直接按下完整组合，确认识别结果后添加；也可手动选择修饰键和主键。</p></div>
+          </li>
+          <li>
+            <div><h4>保存与管理</h4><p>修改个人预设后点击“保存预设”。卡片底部可分别执行编辑、删除和配置。</p></div>
+          </li>
+          <li>
+            <div><h4>选择运行模式</h4><p>全局拦截始终执行屏蔽；自动作战模式仅在检测到绑定进程时执行。两种模式互斥，只能开启一个。</p></div>
+          </li>
+          <li>
+            <div><h4>设置自动检测</h4><p>填写游戏运行后在任务管理器“详细信息”中看到的游戏主程序 .exe 文件名，不要填写游戏名称、启动器或安装路径。多个进程使用逗号分隔。</p></div>
+          </li>
+          <li>
+            <div><h4>运行权限与限制</h4><p>游戏以管理员身份运行时，本软件也应使用相同权限启动。Windows 安全序列 Ctrl+Alt+Del 无法被拦截。</p></div>
+          </li>
+        </ol>
+      </section>
+
+      <section class="settings-section">
         <h3 class="section-title">系统信息</h3>
         <div class="about-info">
           <p>哨兵助手 v1.3.0</p>
           <p class="about-desc">基于 Windows 低级键盘钩子实现，系统级拦截指定按键。专为战术射击游戏优化，确保游戏过程中零误触干扰。</p>
+          <div class="author-info">
+            <div class="author-signature"><strong>withsmile</strong></div>
+            <div><span>联系邮箱</span><strong class="contact-value">2965866014@qq.com</strong></div>
+          </div>
         </div>
       </section>
     </div>
@@ -178,10 +217,122 @@
             <path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z"/>
           </svg>
         </span>
-        <span>提示：选择作战预设后开启自动模式，启动游戏自动激活屏蔽</span>
+        <span>首次使用：新增个人预设并配置按键，再选择全局拦截或自动作战模式</span>
       </div>
     </footer>
   </div>
+
+  <dialog class="preset-dialog" id="presetDialog">
+    <form class="preset-dialog-form" id="presetForm">
+      <div class="preset-dialog-header">
+        <h3 id="presetDialogTitle">新增预设</h3>
+        <button type="button" class="dialog-close" id="presetDialogClose" aria-label="关闭">×</button>
+      </div>
+      <label class="dialog-field">
+        <span>预设名称</span>
+        <input type="text" id="presetNameInput" maxlength="40" required autocomplete="off">
+      </label>
+      <label class="dialog-field">
+        <span>说明</span>
+        <textarea id="presetDescriptionInput" maxlength="120" rows="3"></textarea>
+      </label>
+      <label class="dialog-field">
+        <span>游戏主进程文件名（可选）</span>
+        <input type="text" id="presetProcessesInput" maxlength="400" placeholder="例如：DeltaForce.exe；多个 .exe 用逗号分隔" autocomplete="off">
+        <small class="dialog-field-help">填写任务管理器“详细信息”中的游戏主程序 .exe 文件名，不要填写游戏名称、启动器或安装路径。</small>
+      </label>
+      <label class="dialog-check" id="presetRulesOption">
+        <input type="checkbox" id="presetUseCurrentRules">
+        <span>使用当前按键配置</span>
+      </label>
+      <div class="preset-dialog-actions">
+        <button type="button" class="preset-btn" id="presetCancelBtn">取消</button>
+        <button type="submit" class="preset-btn preset-btn-primary" id="presetSubmitBtn">创建</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog class="preset-dialog confirmation-dialog" id="deletePresetDialog">
+    <div class="preset-dialog-form">
+      <div class="preset-dialog-header">
+        <h3>删除个人预设</h3>
+        <button type="button" class="dialog-close" id="deletePresetDialogClose" aria-label="关闭">×</button>
+      </div>
+      <div class="confirmation-copy">
+        <strong id="deletePresetName"></strong>
+        <p>删除后无法恢复。若该预设正在使用，将自动切换到“基础Win键锁定”。</p>
+      </div>
+      <div class="preset-dialog-actions">
+        <button type="button" class="preset-btn" id="deletePresetCancelBtn">取消</button>
+        <button type="button" class="preset-btn preset-btn-danger" id="deletePresetConfirmBtn">删除</button>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog class="preset-dialog confirmation-dialog" id="unsavedConfigDialog">
+    <div class="preset-dialog-form">
+      <div class="preset-dialog-header">
+        <h3>按键配置尚未保存</h3>
+      </div>
+      <div class="confirmation-copy">
+        <strong>是否保存本次修改？</strong>
+        <p>选择“不保存”将恢复当前个人预设上次保存的按键和组合键。</p>
+      </div>
+      <div class="preset-dialog-actions">
+        <button type="button" class="preset-btn" id="unsavedConfigCancelBtn">取消</button>
+        <button type="button" class="preset-btn" id="unsavedConfigDiscardBtn">不保存</button>
+        <button type="button" class="preset-btn preset-btn-primary" id="unsavedConfigSaveBtn">保存配置</button>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog class="preset-dialog" id="comboDialog">
+    <form class="preset-dialog-form" id="comboForm">
+      <div class="preset-dialog-header">
+        <h3>添加组合键</h3>
+        <button type="button" class="dialog-close" id="comboDialogClose" aria-label="关闭">×</button>
+      </div>
+      <div class="key-capture-panel">
+        <span class="capture-indicator" aria-hidden="true"></span>
+        <strong id="comboCaptureStatus">等待组合键...</strong>
+        <button type="button" class="preset-btn" id="recaptureComboBtn">重新录入</button>
+      </div>
+      <fieldset class="modifier-fieldset">
+        <legend>修饰键</legend>
+        <div class="modifier-options">
+          <label><input type="checkbox" name="comboModifier" value="ctrl"><span>Ctrl</span></label>
+          <label><input type="checkbox" name="comboModifier" value="alt"><span>Alt</span></label>
+          <label><input type="checkbox" name="comboModifier" value="shift"><span>Shift</span></label>
+          <label><input type="checkbox" name="comboModifier" value="win"><span>Win</span></label>
+        </div>
+      </fieldset>
+      <label class="dialog-field">
+        <span>主键</span>
+        <select id="comboKeySelect" required></select>
+      </label>
+      <div class="preset-dialog-actions">
+        <button type="button" class="preset-btn" id="comboCancelBtn">取消</button>
+        <button type="submit" class="preset-btn preset-btn-primary">添加</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog class="preset-dialog key-capture-dialog" id="keyCaptureDialog">
+    <form class="preset-dialog-form" id="keyCaptureForm">
+      <div class="preset-dialog-header">
+        <h3>录入单键</h3>
+        <button type="button" class="dialog-close" id="keyCaptureDialogClose" aria-label="关闭">×</button>
+      </div>
+      <div class="key-capture-stage">
+        <span class="capture-indicator" aria-hidden="true"></span>
+        <strong id="keyCaptureStatus">等待按键...</strong>
+      </div>
+      <div class="preset-dialog-actions">
+        <button type="button" class="preset-btn" id="keyCaptureCancelBtn">取消</button>
+        <button type="submit" class="preset-btn preset-btn-primary" id="keyCaptureConfirmBtn" disabled>添加屏蔽</button>
+      </div>
+    </form>
+  </dialog>
 
   <div class="toast" id="toast"></div>
 

@@ -1,11 +1,11 @@
 let state = {
   blockedKeys: new Set(),
   blockedCombos: [],
-  enabled: false,
   autoMode: false,
   autoStart: false,
   globalMode: false,
   currentPreset: null,
+  draftSourcePreset: null,
   currentCategory: '全部',
   searchQuery: ''
 };
@@ -19,9 +19,25 @@ let numpadLayout = [];
 let currentLayout = 'tkl';
 let gameRunning = false;
 let currentGameProcess = null;
+let editingPresetId = null;
+let creatingFromPresetId = null;
+let pendingDeletePresetId = null;
+let pendingTabId = null;
+let capturedSingleKey = null;
+let keyCaptureRequest = 0;
+let comboCaptureRequest = 0;
 
 function getKeyName(vkCode) {
   return keyNameMap[vkCode] || `VK(${vkCode})`;
+}
+
+function escapeHtml(value) {
+  return String(value ?? '')
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#039;');
 }
 
 document.addEventListener('DOMContentLoaded', async () => {
@@ -67,13 +83,12 @@ async function loadConfig() {
   const config = await window.electronAPI.getConfig();
   state.blockedKeys = new Set(config.blockedKeys);
   state.blockedCombos = config.blockedCombos || [];
-  state.enabled = config.enabled;
   state.autoMode = config.autoMode;
   state.autoStart = config.autoStart;
   state.globalMode = config.globalMode || false;
   state.currentPreset = config.currentPreset;
+  state.draftSourcePreset = config.draftSourcePreset || null;
 
-  document.getElementById('enableToggle').checked = config.enabled;
   document.getElementById('autoModeToggle').checked = config.autoMode;
   document.getElementById('autoStartToggle').checked = config.autoStart;
   document.getElementById('globalModeToggle').checked = state.globalMode;
@@ -91,32 +106,63 @@ function setupTabs() {
       const target = e.currentTarget;
       const tabId = target.dataset.tab;
       if (!tabId) return;
-      
-      tabBtns.forEach(b => b.classList.remove('active'));
-      tabContents.forEach(c => c.classList.remove('active'));
-      target.classList.add('active');
-      const content = document.getElementById('tab-' + tabId);
-      if (content) {
-        content.classList.add('active');
-      }
+      requestTabSwitch(tabId);
     });
+  });
+}
+
+function getActiveTabId() {
+  return document.querySelector('.tab-btn.active')?.dataset.tab || null;
+}
+
+function hasUnsavedKeyChanges() {
+  return Boolean(state.draftSourcePreset);
+}
+
+function requestTabSwitch(tabId) {
+  if (tabId === getActiveTabId()) return;
+  if (getActiveTabId() === 'keys' && tabId !== 'keys' && hasUnsavedKeyChanges()) {
+    pendingTabId = tabId;
+    const dialog = document.getElementById('unsavedConfigDialog');
+    dialog.showModal();
+    requestAnimationFrame(() => document.getElementById('unsavedConfigCancelBtn').focus());
+    return;
+  }
+  switchTab(tabId);
+}
+
+function switchTab(tabId) {
+  document.querySelectorAll('.tab-btn').forEach(button => {
+    button.classList.toggle('active', button.dataset.tab === tabId);
+  });
+  document.querySelectorAll('.tab-content').forEach(content => {
+    content.classList.toggle('active', content.id === `tab-${tabId}`);
   });
 }
 
 function renderPresets() {
   const container = document.getElementById('presetsGrid');
   container.innerHTML = allPresets.map(preset => `
-    <div class="preset-card ${state.currentPreset === preset.id ? 'selected' : ''} ${preset.recommended ? 'recommended' : ''} ${preset.id === 'delta_force' ? 'delta-force' : ''}"
+    <div class="preset-card ${state.currentPreset === preset.id ? 'selected' : ''} ${preset.recommended ? 'recommended' : ''} ${preset.id === 'delta_force' ? 'delta-force' : ''} ${preset.isUser ? 'user-preset' : ''}"
          data-preset="${preset.id}">
-      <div class="preset-icon">${preset.icon}</div>
-      <h4>${preset.name}</h4>
-      <p>${preset.description}</p>
+      <div class="preset-icon">${escapeHtml(preset.icon)}</div>
+      <h4>${escapeHtml(preset.name)}</h4>
+      <p>${escapeHtml(preset.description)}</p>
       <div class="preset-meta">
         <span>${preset.blockedKeys.length} 单键 + ${(preset.blockedCombos || []).length} 组合</span>
         <span class="${preset.processNames && preset.processNames.length > 0 ? 'auto-detect' : ''}">
-          ${preset.processNames && preset.processNames.length > 0 ? '● 自动检测' : '○ 手动'}
+          ${preset.isUser
+            ? (preset.processNames && preset.processNames.length > 0 ? '● 用户 · 自动' : '○ 用户 · 手动')
+            : (preset.processNames && preset.processNames.length > 0 ? '● 自动检测' : '○ 手动')}
         </span>
       </div>
+      ${preset.isUser ? `
+        <div class="preset-card-actions">
+          <button type="button" data-action="edit" title="编辑预设">编辑</button>
+          <button type="button" data-action="delete" title="删除预设">删除</button>
+          <button type="button" data-action="configure" title="配置屏蔽规则">配置</button>
+        </div>
+      ` : ''}
     </div>
   `).join('');
 
@@ -125,30 +171,245 @@ function renderPresets() {
       const presetId = card.dataset.preset;
       await applyPreset(presetId);
     });
+
+    card.querySelectorAll('[data-action]').forEach(button => {
+      button.addEventListener('click', async event => {
+        event.stopPropagation();
+        const preset = allPresets.find(item => item.id === card.dataset.preset);
+        if (!preset) return;
+        if (button.dataset.action === 'edit') openPresetDialog(preset);
+        if (button.dataset.action === 'delete') openDeletePresetDialog(preset);
+        if (button.dataset.action === 'configure') await configureUserPreset(preset);
+      });
+    });
+  });
+
+  updatePresetActions();
+}
+
+function updatePresetActions() {
+  const activePreset = allPresets.find(preset => preset.id === state.currentPreset);
+  const draftPreset = allPresets.find(preset => preset.id === state.draftSourcePreset);
+  const targetPreset = activePreset || draftPreset;
+  const saveButton = document.getElementById('saveCurrentPresetBtn');
+  const keyConfigSaveButton = document.getElementById('saveKeyConfigBtn');
+  const canSave = Boolean(targetPreset);
+  const showSystemPresetSave = Boolean(targetPreset && !targetPreset.isUser);
+  saveButton.hidden = !showSystemPresetSave;
+  saveButton.disabled = !showSystemPresetSave;
+  keyConfigSaveButton.disabled = !canSave;
+  keyConfigSaveButton.title = targetPreset
+    ? (targetPreset.isUser
+      ? `保存到“${targetPreset.name}”`
+      : `“${targetPreset.name}”是系统预设，将另存为用户预设`)
+    : '没有可保存的关联预设';
+  if (showSystemPresetSave) {
+    saveButton.textContent = '另存为用户预设';
+    saveButton.title = `“${targetPreset.name}”是系统预设，只能另存为用户预设`;
+  }
+  renderPresetDraftNotice();
+}
+
+async function openPresetDialog(preset = null, sourcePreset = null) {
+  await window.electronAPI.cancelKeyCapture();
+  await window.electronAPI.setInputDialogActive(true);
+  editingPresetId = preset?.id || null;
+  creatingFromPresetId = sourcePreset?.id || null;
+  document.getElementById('presetDialogTitle').textContent = preset ? '编辑预设' : (sourcePreset ? '另存为用户预设' : '新增预设');
+  document.getElementById('presetSubmitBtn').textContent = preset ? '保存修改' : (sourcePreset ? '另存' : '创建');
+  document.getElementById('presetNameInput').value = preset?.name || (sourcePreset ? `${sourcePreset.name} - 个人` : '');
+  document.getElementById('presetDescriptionInput').value = preset?.description || sourcePreset?.description || '';
+  document.getElementById('presetProcessesInput').value = (preset?.processNames || sourcePreset?.processNames || []).join(', ');
+  document.getElementById('presetRulesOption').hidden = !preset;
+  document.getElementById('presetUseCurrentRules').checked = false;
+  const dialog = document.getElementById('presetDialog');
+  dialog.showModal();
+  requestAnimationFrame(() => {
+    const nameInput = document.getElementById('presetNameInput');
+    nameInput.focus({ preventScroll: true });
+    nameInput.select();
   });
 }
 
-async function applyPreset(presetId) {
+function closePresetDialog() {
+  document.getElementById('presetDialog').close();
+}
+
+async function handlePresetDialogClosed() {
+  editingPresetId = null;
+  creatingFromPresetId = null;
+  await window.electronAPI.setInputDialogActive(false);
+}
+
+async function saveUserPreset(event) {
+  event.preventDefault();
+  const wasEditing = Boolean(editingPresetId);
+  const payload = {
+    name: document.getElementById('presetNameInput').value,
+    description: document.getElementById('presetDescriptionInput').value,
+    processNames: document.getElementById('presetProcessesInput').value,
+    useCurrentRules: editingPresetId
+      ? document.getElementById('presetUseCurrentRules').checked
+      : Boolean(creatingFromPresetId)
+  };
+  const result = editingPresetId
+    ? await window.electronAPI.updateUserPreset(editingPresetId, payload)
+    : await window.electronAPI.createUserPreset(payload);
+
+  if (!result.success) {
+    showToast(result.error || '预设保存失败', 'error');
+    return;
+  }
+
+  allPresets = result.presets;
+  if (!editingPresetId) {
+    state.currentPreset = result.preset.id;
+    state.draftSourcePreset = null;
+    state.blockedKeys = new Set(result.keys || []);
+    state.blockedCombos = result.combos || [];
+  }
+  closePresetDialog();
+  renderPresets();
+  renderKeys();
+  updateKeyboardSelection();
+  renderSelectedKeys();
+  updateStatus();
+  updatePresetTag();
+  showToast(wasEditing ? '用户预设已更新' : '用户预设已保存', 'success');
+}
+
+async function configureUserPreset(preset) {
+  await applyPreset(preset.id);
+  switchTab('keys');
+}
+
+async function saveCurrentRulesToPreset() {
+  const preset = allPresets.find(item => item.id === state.currentPreset || item.id === state.draftSourcePreset);
+  if (!preset) return false;
+  if (!preset.isUser) {
+    openPresetDialog(null, preset);
+    return false;
+  }
+  const result = await window.electronAPI.updateUserPreset(preset.id, {
+    name: preset.name,
+    description: preset.description,
+    processNames: preset.processNames,
+    useCurrentRules: true
+  });
+  if (!result.success) {
+    showToast(result.error || '当前预设保存失败', 'error');
+    return false;
+  }
+  allPresets = result.presets;
+  state.currentPreset = preset.id;
+  state.draftSourcePreset = null;
+  renderPresets();
+  updatePresetTag();
+  showToast(`已保存到“${preset.name}”`, 'success');
+  return true;
+}
+
+function closeUnsavedConfigDialog() {
+  document.getElementById('unsavedConfigDialog').close();
+}
+
+function handleUnsavedConfigDialogClosed() {
+  pendingTabId = null;
+  document.getElementById('unsavedConfigSaveBtn').disabled = false;
+  document.getElementById('unsavedConfigDiscardBtn').disabled = false;
+}
+
+function completePendingTabSwitch() {
+  const tabId = pendingTabId;
+  closeUnsavedConfigDialog();
+  if (tabId) switchTab(tabId);
+}
+
+async function saveConfigBeforeTabSwitch() {
+  const saveButton = document.getElementById('unsavedConfigSaveBtn');
+  saveButton.disabled = true;
+  const saved = await saveCurrentRulesToPreset();
+  if (saved) completePendingTabSwitch();
+  else saveButton.disabled = false;
+}
+
+async function discardConfigBeforeTabSwitch() {
+  const discardButton = document.getElementById('unsavedConfigDiscardBtn');
+  discardButton.disabled = true;
+  const sourcePresetId = state.draftSourcePreset;
+  const restored = sourcePresetId ? await applyPreset(sourcePresetId, { showToast: false }) : false;
+  if (restored) completePendingTabSwitch();
+  else {
+    discardButton.disabled = false;
+    showToast('无法恢复上次保存的配置', 'error');
+  }
+}
+
+function openDeletePresetDialog(preset) {
+  pendingDeletePresetId = preset.id;
+  document.getElementById('deletePresetName').textContent = `“${preset.name}”`;
+  const dialog = document.getElementById('deletePresetDialog');
+  dialog.showModal();
+  requestAnimationFrame(() => document.getElementById('deletePresetCancelBtn').focus());
+}
+
+function closeDeletePresetDialog() {
+  document.getElementById('deletePresetDialog').close();
+}
+
+function handleDeletePresetDialogClosed() {
+  pendingDeletePresetId = null;
+  document.getElementById('deletePresetConfirmBtn').disabled = false;
+}
+
+async function confirmDeleteUserPreset() {
+  if (!pendingDeletePresetId) return;
+  const presetId = pendingDeletePresetId;
+  const confirmButton = document.getElementById('deletePresetConfirmBtn');
+  confirmButton.disabled = true;
+  const result = await window.electronAPI.deleteUserPreset(presetId);
+  if (!result.success) {
+    showToast(result.error || '预设删除失败', 'error');
+    confirmButton.disabled = false;
+    return;
+  }
+  closeDeletePresetDialog();
+  allPresets = result.presets;
+  state.currentPreset = result.currentPreset;
+  state.draftSourcePreset = result.draftSourcePreset;
+  state.blockedKeys = new Set(result.keys || []);
+  state.blockedCombos = result.combos || [];
+  renderPresets();
+  renderKeys();
+  updateKeyboardSelection();
+  renderSelectedKeys();
+  updatePresetTag();
+  updateStatus();
+  showToast('用户预设已删除');
+}
+
+async function applyPreset(presetId, options = {}) {
   const result = await window.electronAPI.applyPreset(presetId);
   if (result.success) {
     state.blockedKeys = new Set(result.keys);
     state.blockedCombos = result.combos || [];
     state.currentPreset = result.preset.id;
-    state.enabled = result.hookActive;
-    document.getElementById('enableToggle').checked = result.hookActive;
-
+    state.draftSourcePreset = null;
     renderPresets();
     renderKeys();
     updateKeyboardSelection();
     renderSelectedKeys();
     updateStatus();
     updatePresetTag();
-    showToast(`已应用「${result.preset.name}」预设`, 'success');
+    if (options.showToast !== false) showToast(`已应用「${result.preset.name}」预设`, 'success');
+    return true;
   }
+  return false;
 }
 
 function updatePresetTag() {
   const tag = document.getElementById('currentPresetTag');
+  tag.classList.remove('modified');
   if (state.currentPreset) {
     const preset = allPresets.find(p => p.id === state.currentPreset);
     if (preset) {
@@ -157,7 +418,48 @@ function updatePresetTag() {
       return;
     }
   }
+  if (state.draftSourcePreset) {
+    const preset = allPresets.find(p => p.id === state.draftSourcePreset);
+    if (preset) {
+      tag.textContent = `${preset.name} · 已修改`;
+      tag.classList.add('modified');
+      tag.style.display = 'inline-flex';
+      return;
+    }
+  }
   tag.style.display = 'none';
+}
+
+function renderPresetDraftNotice() {
+  const notice = document.getElementById('presetDraftNotice');
+  const preset = allPresets.find(item => item.id === (state.draftSourcePreset || state.currentPreset));
+  const showNotice = Boolean(preset && !preset.isUser);
+  notice.hidden = !showNotice;
+  if (showNotice) {
+    document.getElementById('presetDraftNoticeText').textContent = state.draftSourcePreset
+      ? `“${preset.name}”是只读系统预设，当前修改需要另存为用户预设。`
+      : `“${preset.name}”是只读系统预设，请另存为用户预设后编辑。`;
+  }
+}
+
+function ensureEditableConfiguration() {
+  const preset = allPresets.find(item => item.id === (state.currentPreset || state.draftSourcePreset));
+  if (preset && !preset.isUser) {
+    openPresetDialog(null, preset);
+    showToast('系统预设不可修改，请先另存为用户预设', 'warning');
+    return false;
+  }
+  return true;
+}
+
+function markPresetModified() {
+  const firstModification = !state.draftSourcePreset;
+  if (state.currentPreset) state.draftSourcePreset = state.currentPreset;
+  state.currentPreset = null;
+  const sourcePreset = allPresets.find(item => item.id === state.draftSourcePreset);
+  if (firstModification && sourcePreset && !sourcePreset.isUser) {
+    showToast('系统预设不会被覆盖，请另存为用户预设', 'warning');
+  }
 }
 
 function renderCategoryTabs() {
@@ -233,6 +535,10 @@ function renderKeyLabel(label) {
   return `<span class="key-primary">${label}</span>`;
 }
 
+function getLayoutWidth(units) {
+  return units * 43 - 3;
+}
+
 function renderKeyboard() {
   const mainContainer = document.getElementById('keyboardMain');
   const numpadContainer = document.getElementById('keyboardNumpad');
@@ -242,14 +548,14 @@ function renderKeyboard() {
     mainHtml += '<div class="keyboard-row">';
     row.keys.forEach(key => {
       if (key.spacer) {
-        mainHtml += `<div class="key-spacer" style="width: ${key.width * 40}px;"></div>`;
+        mainHtml += `<div class="key-spacer" style="width: ${getLayoutWidth(key.width)}px;"></div>`;
       } else {
         const isSelected = state.blockedKeys.has(key.vk);
         const isDimmed = state.searchQuery && !matchesSearch(key.vk, key.label);
         mainHtml += `
           <button class="kb-key ${isSelected ? 'selected' : ''} ${isDimmed ? 'dimmed' : ''}"
                   data-vk="${key.vk}"
-                  style="width: ${key.width * 40}px; ${key.height ? `height: ${key.height * 42 + (key.height - 1) * 3}px;` : ''}"
+                  style="width: ${getLayoutWidth(key.width)}px; ${key.height ? `height: ${key.height * 42 + (key.height - 1) * 3}px;` : ''}"
                   title="${getKeyName(key.vk)}">
             ${renderKeyLabel(key.label)}
           </button>
@@ -261,25 +567,25 @@ function renderKeyboard() {
   mainContainer.innerHTML = mainHtml;
 
   let numpadHtml = '';
-  numpadLayout.forEach(row => {
-    numpadHtml += '<div class="keyboard-row">';
+  numpadLayout.forEach((row, rowIndex) => {
+    let column = 1;
     row.keys.forEach(key => {
-      if (key.spacer) {
-        numpadHtml += `<div class="key-spacer" style="width: ${key.width * 40}px;"></div>`;
-      } else {
-        const isSelected = state.blockedKeys.has(key.vk);
-        const isDimmed = state.searchQuery && !matchesSearch(key.vk, key.label);
-        numpadHtml += `
-          <button class="kb-key ${isSelected ? 'selected' : ''} ${isDimmed ? 'dimmed' : ''}"
-                  data-vk="${key.vk}"
-                  style="width: ${key.width * 40}px; ${key.height ? `height: ${key.height * 42 + (key.height - 1) * 3}px;` : ''}"
-                  title="${getKeyName(key.vk)}">
-            ${renderKeyLabel(key.label)}
-          </button>
-        `;
-      }
+      if (key.spacer) return;
+
+      const isSelected = state.blockedKeys.has(key.vk);
+      const isDimmed = state.searchQuery && !matchesSearch(key.vk, key.label);
+      const columnSpan = key.width || 1;
+      const rowSpan = key.height || 1;
+      numpadHtml += `
+        <button class="kb-key numpad-key ${isSelected ? 'selected' : ''} ${isDimmed ? 'dimmed' : ''}"
+                data-vk="${key.vk}"
+                style="grid-column: ${column} / span ${columnSpan}; grid-row: ${rowIndex + 1} / span ${rowSpan};"
+                title="${getKeyName(key.vk)}">
+          ${renderKeyLabel(key.label)}
+        </button>
+      `;
+      column += columnSpan;
     });
-    numpadHtml += '</div>';
   });
   numpadContainer.innerHTML = numpadHtml;
 
@@ -342,7 +648,7 @@ function switchLayout(layout) {
     keyboardContainer.style.display = 'flex';
     keysGrid.style.display = 'none';
     categoryTabs.style.display = 'none';
-    numpadContainer.style.display = layout === 'full' ? 'block' : 'none';
+    numpadContainer.style.display = layout === 'full' ? 'grid' : 'none';
   }
 }
 
@@ -374,7 +680,7 @@ function renderSelectedKeys() {
       .map(vk => `
         <div class="selected-key">
           <span>${getKeyName(vk)}</span>
-          <button class="remove-btn" data-vk="${vk}">×</button>
+          <button class="remove-btn remove-key-btn" data-vk="${vk}" aria-label="删除按键">×</button>
         </div>
       `).join('');
     html += `</div></div>`;
@@ -385,7 +691,8 @@ function renderSelectedKeys() {
     html += combos
       .map((combo, idx) => `
         <div class="selected-key combo-key">
-          <span>${combo.name || formatComboName(combo)}</span>
+          <span>${escapeHtml(combo.name || formatComboName(combo))}</span>
+          <button class="remove-btn remove-combo-btn" data-combo-index="${idx}" aria-label="删除组合键">×</button>
         </div>
       `).join('');
     html += `</div></div>`;
@@ -393,11 +700,15 @@ function renderSelectedKeys() {
 
   container.innerHTML = html;
 
-  container.querySelectorAll('.remove-btn').forEach(btn => {
+  container.querySelectorAll('.remove-key-btn').forEach(btn => {
     btn.addEventListener('click', () => {
       const vkCode = parseInt(btn.dataset.vk);
       removeKey(vkCode);
     });
+  });
+
+  container.querySelectorAll('.remove-combo-btn').forEach(btn => {
+    btn.addEventListener('click', () => removeCombo(Number(btn.dataset.comboIndex)));
   });
 }
 
@@ -407,17 +718,176 @@ function formatComboName(combo) {
   if (combo.modifiers?.alt) parts.push('Alt');
   if (combo.modifiers?.shift) parts.push('Shift');
   if (combo.modifiers?.win) parts.push('Win');
-  parts.push(`VK(${combo.key})`);
+  parts.push(getKeyName(Number(combo.key)));
   return parts.join(' + ');
 }
 
+const COMBO_MODIFIER_KEYS = new Set([
+  0x10, 0x11, 0x12, 0x5B, 0x5C,
+  0xA0, 0xA1, 0xA2, 0xA3, 0xA4, 0xA5
+]);
+
+function openComboDialog() {
+  if (!ensureEditableConfiguration()) return;
+  const select = document.getElementById('comboKeySelect');
+  const keys = allKeys.filter(key => !COMBO_MODIFIER_KEYS.has(key.vkCode));
+  select.innerHTML = keys.map(key =>
+    `<option value="${key.vkCode}">${escapeHtml(key.category)} · ${escapeHtml(key.name)}</option>`
+  ).join('');
+  document.querySelectorAll('[name="comboModifier"]').forEach(input => { input.checked = false; });
+  document.getElementById('comboDialog').showModal();
+  startComboCapture();
+}
+
+function closeComboDialog() {
+  comboCaptureRequest++;
+  window.electronAPI.cancelKeyCapture();
+  document.getElementById('comboDialog').close();
+}
+
+function modifiersFromMask(mask) {
+  return {
+    ctrl: Boolean(mask & 1),
+    alt: Boolean(mask & 2),
+    shift: Boolean(mask & 4),
+    win: Boolean(mask & 8)
+  };
+}
+
+async function startComboCapture() {
+  const request = ++comboCaptureRequest;
+  const panel = document.getElementById('comboCaptureStatus').parentElement;
+  const status = document.getElementById('comboCaptureStatus');
+  panel.classList.remove('capture-complete');
+  status.textContent = '等待组合键...';
+  const result = await window.electronAPI.captureKeyInput('combo');
+  if (request !== comboCaptureRequest || !document.getElementById('comboDialog').open) return;
+  if (!result.success) {
+    if (!result.cancelled) status.textContent = result.error || '录入失败，请重试';
+    return;
+  }
+  if (!result.modifiers) {
+    status.textContent = '需要至少一个修饰键';
+    showToast('组合键需要 Ctrl、Alt、Shift 或 Win', 'warning');
+    return;
+  }
+
+  const modifiers = modifiersFromMask(result.modifiers);
+  document.querySelectorAll('[name="comboModifier"]').forEach(input => {
+    input.checked = modifiers[input.value];
+  });
+  const select = document.getElementById('comboKeySelect');
+  if (![...select.options].some(option => Number(option.value) === result.key)) {
+    select.insertAdjacentHTML('beforeend', `<option value="${result.key}">${escapeHtml(getKeyName(result.key))}</option>`);
+  }
+  select.value = String(result.key);
+  const combo = { modifiers, key: result.key };
+  status.textContent = formatComboName(combo);
+  panel.classList.add('capture-complete');
+}
+
+function openKeyCaptureDialog() {
+  if (!ensureEditableConfiguration()) return;
+  capturedSingleKey = null;
+  const confirmButton = document.getElementById('keyCaptureConfirmBtn');
+  confirmButton.disabled = true;
+  confirmButton.textContent = '添加屏蔽';
+  document.getElementById('keyCaptureDialog').showModal();
+  startSingleKeyCapture();
+}
+
+async function startSingleKeyCapture() {
+  const request = ++keyCaptureRequest;
+  const stage = document.querySelector('.key-capture-stage');
+  const status = document.getElementById('keyCaptureStatus');
+  stage.classList.remove('capture-complete');
+  status.textContent = '等待按键...';
+  const result = await window.electronAPI.captureKeyInput('single');
+  if (request !== keyCaptureRequest || !document.getElementById('keyCaptureDialog').open) return;
+  if (!result.success) {
+    if (!result.cancelled) status.textContent = result.error || '录入失败，请重试';
+    return;
+  }
+  capturedSingleKey = result.key;
+  const isBlocked = state.blockedKeys.has(result.key);
+  status.textContent = getKeyName(result.key);
+  stage.classList.add('capture-complete');
+  const confirmButton = document.getElementById('keyCaptureConfirmBtn');
+  confirmButton.disabled = false;
+  confirmButton.textContent = isBlocked ? '移除屏蔽' : '添加屏蔽';
+}
+
+function closeKeyCaptureDialog() {
+  keyCaptureRequest++;
+  window.electronAPI.cancelKeyCapture();
+  capturedSingleKey = null;
+  document.getElementById('keyCaptureDialog').close();
+}
+
+function confirmCapturedKey(event) {
+  event.preventDefault();
+  if (!Number.isInteger(capturedSingleKey)) return;
+  const key = capturedSingleKey;
+  closeKeyCaptureDialog();
+  toggleKey(key);
+}
+
+function comboSignature(combo) {
+  const modifiers = combo.modifiers || {};
+  return `${Boolean(modifiers.ctrl)}:${Boolean(modifiers.alt)}:${Boolean(modifiers.shift)}:${Boolean(modifiers.win)}:${Number(combo.key)}`;
+}
+
+async function addCombo(event) {
+  event.preventDefault();
+  comboCaptureRequest++;
+  await window.electronAPI.cancelKeyCapture();
+  const modifiers = { ctrl: false, alt: false, shift: false, win: false };
+  document.querySelectorAll('[name="comboModifier"]:checked').forEach(input => {
+    modifiers[input.value] = true;
+  });
+  if (!Object.values(modifiers).some(Boolean)) {
+    showToast('请至少选择一个修饰键', 'error');
+    return;
+  }
+
+  const key = Number(document.getElementById('comboKeySelect').value);
+  const combo = { modifiers, key };
+  combo.name = formatComboName(combo);
+  if (state.blockedCombos.some(item => comboSignature(item) === comboSignature(combo))) {
+    showToast('该组合键已经存在', 'error');
+    return;
+  }
+
+  state.blockedCombos = [...state.blockedCombos, combo];
+  markPresetModified();
+  await window.electronAPI.setBlockedCombos(state.blockedCombos, state.draftSourcePreset);
+  closeComboDialog();
+  renderSelectedKeys();
+  renderPresets();
+  updatePresetTag();
+  updateStatus();
+  showToast(`已添加 ${combo.name}`, 'success');
+}
+
+async function removeCombo(index) {
+  if (!Number.isInteger(index) || index < 0 || index >= state.blockedCombos.length) return;
+  state.blockedCombos = state.blockedCombos.filter((_, itemIndex) => itemIndex !== index);
+  markPresetModified();
+  await window.electronAPI.setBlockedCombos(state.blockedCombos, state.draftSourcePreset);
+  renderSelectedKeys();
+  renderPresets();
+  updatePresetTag();
+  updateStatus();
+}
+
 function toggleKey(vkCode) {
+  if (!ensureEditableConfiguration()) return;
+  markPresetModified();
   if (state.blockedKeys.has(vkCode)) {
     state.blockedKeys.delete(vkCode);
   } else {
     state.blockedKeys.add(vkCode);
   }
-  state.currentPreset = null;
   saveBlockedKeys();
   renderKeys();
   updateKeyboardSelection();
@@ -427,8 +897,9 @@ function toggleKey(vkCode) {
 }
 
 function removeKey(vkCode) {
+  if (!ensureEditableConfiguration()) return;
+  markPresetModified();
   state.blockedKeys.delete(vkCode);
-  state.currentPreset = null;
   saveBlockedKeys();
   renderKeys();
   updateKeyboardSelection();
@@ -438,9 +909,7 @@ function removeKey(vkCode) {
 }
 
 async function saveBlockedKeys() {
-  const result = await window.electronAPI.setBlockedKeys(Array.from(state.blockedKeys));
-  state.enabled = result.hookActive;
-  document.getElementById('enableToggle').checked = result.hookActive;
+  const result = await window.electronAPI.setBlockedKeys(Array.from(state.blockedKeys), state.draftSourcePreset);
   updateStatus();
 }
 
@@ -454,13 +923,10 @@ function updateStatus() {
 
   if (state.globalMode && hasBlocking) {
     badge.classList.add('active');
-    statusText.textContent = '全局防护';
+    statusText.textContent = '全局拦截';
   } else if (state.autoMode && gameRunning) {
     badge.classList.add('auto-active');
     statusText.textContent = '作战中';
-  } else if (state.enabled && hasBlocking) {
-    badge.classList.add('active');
-    statusText.textContent = '已激活';
   } else {
     statusText.textContent = '待机中';
   }
@@ -527,29 +993,52 @@ function showToast(message, type = 'success') {
 }
 
 function bindEvents() {
-  const enableToggle = document.getElementById('enableToggle');
-  enableToggle.addEventListener('change', async () => {
-    const enabled = enableToggle.checked;
-    const result = await window.electronAPI.toggleEnabled(enabled);
-    state.enabled = enabled;
-    updateStatus();
-    if (enabled && result.hookActive) {
-      showToast('按键屏蔽已启用', 'success');
-    } else {
-      showToast('按键屏蔽已关闭');
-    }
+  document.getElementById('createPresetBtn').addEventListener('click', () => openPresetDialog());
+  document.getElementById('saveCurrentPresetBtn').addEventListener('click', saveCurrentRulesToPreset);
+  document.getElementById('saveDraftPresetBtn').addEventListener('click', saveCurrentRulesToPreset);
+  document.getElementById('saveKeyConfigBtn').addEventListener('click', saveCurrentRulesToPreset);
+  document.getElementById('presetForm').addEventListener('submit', saveUserPreset);
+  document.getElementById('presetDialogClose').addEventListener('click', closePresetDialog);
+  document.getElementById('presetCancelBtn').addEventListener('click', closePresetDialog);
+  document.getElementById('presetDialog').addEventListener('close', handlePresetDialogClosed);
+  document.getElementById('deletePresetDialogClose').addEventListener('click', closeDeletePresetDialog);
+  document.getElementById('deletePresetCancelBtn').addEventListener('click', closeDeletePresetDialog);
+  document.getElementById('deletePresetConfirmBtn').addEventListener('click', confirmDeleteUserPreset);
+  document.getElementById('deletePresetDialog').addEventListener('close', handleDeletePresetDialogClosed);
+  document.getElementById('unsavedConfigCancelBtn').addEventListener('click', closeUnsavedConfigDialog);
+  document.getElementById('unsavedConfigSaveBtn').addEventListener('click', saveConfigBeforeTabSwitch);
+  document.getElementById('unsavedConfigDiscardBtn').addEventListener('click', discardConfigBeforeTabSwitch);
+  document.getElementById('unsavedConfigDialog').addEventListener('close', handleUnsavedConfigDialogClosed);
+  document.getElementById('addComboBtn').addEventListener('click', openComboDialog);
+  document.getElementById('captureKeyBtn').addEventListener('click', openKeyCaptureDialog);
+  document.getElementById('comboForm').addEventListener('submit', addCombo);
+  document.getElementById('comboDialogClose').addEventListener('click', closeComboDialog);
+  document.getElementById('comboCancelBtn').addEventListener('click', closeComboDialog);
+  document.getElementById('recaptureComboBtn').addEventListener('click', startComboCapture);
+  document.getElementById('keyCaptureForm').addEventListener('submit', confirmCapturedKey);
+  document.getElementById('keyCaptureDialogClose').addEventListener('click', closeKeyCaptureDialog);
+  document.getElementById('keyCaptureCancelBtn').addEventListener('click', closeKeyCaptureDialog);
+  document.getElementById('comboDialog').addEventListener('cancel', event => {
+    event.preventDefault();
+    closeComboDialog();
+  });
+  document.getElementById('keyCaptureDialog').addEventListener('cancel', event => {
+    event.preventDefault();
+    closeKeyCaptureDialog();
   });
 
   const autoModeToggle = document.getElementById('autoModeToggle');
 
   async function handleAutoModeChange(checked) {
-    autoModeToggle.checked = checked;
-    state.autoMode = checked;
     const result = await window.electronAPI.toggleAutoMode(checked);
+    state.autoMode = result.autoMode;
+    state.globalMode = result.globalMode;
+    autoModeToggle.checked = result.autoMode;
+    document.getElementById('globalModeToggle').checked = result.globalMode;
     updateAutoStatus(result.detectorStatus);
     updateStatus();
-    if (checked) {
-      showToast('自动模式已开启', 'success');
+    if (result.autoMode) {
+      showToast('自动模式已开启，已关闭全局拦截', 'success');
     } else {
       showToast('自动模式已关闭');
     }
@@ -575,12 +1064,18 @@ function bindEvents() {
   globalModeToggle.addEventListener('change', async () => {
     const enabled = globalModeToggle.checked;
     const result = await window.electronAPI.toggleGlobalMode(enabled);
-    state.globalMode = enabled;
+    state.globalMode = result.globalMode;
+    state.autoMode = result.autoMode;
+    globalModeToggle.checked = result.globalMode;
+    autoModeToggle.checked = result.autoMode;
+    updateAutoStatus(result.detectorStatus);
     updateStatus();
-    if (enabled) {
-      showToast('全局模式已开启', 'success');
+    if (enabled && !result.hookActive) {
+      showToast('全局拦截已保存，但键盘钩子安装失败。请检查运行权限后重试。', 'error');
+    } else if (enabled) {
+      showToast('全局拦截已开启，已关闭自动模式', 'success');
     } else {
-      showToast('全局模式已关闭');
+      showToast('全局拦截已关闭');
     }
   });
 
@@ -599,11 +1094,12 @@ function bindEvents() {
 
   const clearBtn = document.getElementById('clearBtn');
   clearBtn.addEventListener('click', async () => {
+    if (!ensureEditableConfiguration()) return;
+    markPresetModified();
     state.blockedKeys = new Set();
     state.blockedCombos = [];
-    state.currentPreset = null;
     await saveBlockedKeys();
-    await window.electronAPI.setBlockedCombos([]);
+    await window.electronAPI.setBlockedCombos([], state.draftSourcePreset);
     renderKeys();
     updateKeyboardSelection();
     renderSelectedKeys();

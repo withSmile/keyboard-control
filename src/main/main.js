@@ -1,7 +1,17 @@
-const { app, BrowserWindow, ipcMain } = require('electron');
+const { app, BrowserWindow, ipcMain, screen } = require('electron');
 const path = require('path');
 const fs = require('fs');
-const { installHook, uninstallHook, setBlockedKeys, setBlockedCombos, getHookStatus } = require('./keyboardHook');
+const crypto = require('crypto');
+const {
+  installHook,
+  uninstallHook,
+  setBlockedKeys,
+  setBlockedCombos,
+  captureKeyInput,
+  cancelKeyCapture,
+  getHookStatus,
+  onStatusChanged
+} = require('./keyboardHook');
 const processDetector = require('./processDetector');
 const { GAME_PRESETS, getAllPresets, getPreset } = require('../shared/gamePresets');
 const { getAllKeys, CATEGORIES, getKeyName } = require('../shared/keyCodes');
@@ -11,6 +21,7 @@ let mainWindow = null;
 let autoModeEnabled = false;
 let globalModeEnabled = false;
 let currentPresetId = null;
+let inputDialogActive = false;
 
 function getConfigPath() {
   return path.join(app.getPath('userData'), 'config.json');
@@ -26,13 +37,14 @@ function loadConfig() {
     console.error('加载配置失败:', e);
   }
   return {
-    blockedKeys: [],
+    blockedKeys: [0x5B, 0x5C],
     blockedCombos: [],
-    enabled: false,
     autoMode: false,
     autoStart: false,
     globalMode: false,
-    currentPreset: null,
+    currentPreset: 'win_only',
+    draftSourcePreset: null,
+    userPresets: [],
     minimizeToTray: true
   };
 }
@@ -51,11 +63,15 @@ function saveConfig(config) {
 }
 
 function createWindow() {
+  const { width: workWidth, height: workHeight } = screen.getPrimaryDisplay().workAreaSize;
+  const windowWidth = Math.min(1180, Math.floor(workWidth * 0.94));
+  const windowHeight = Math.min(860, Math.floor(workHeight * 0.92));
+
   mainWindow = new BrowserWindow({
-    width: 720,
-    height: 780,
+    width: windowWidth,
+    height: windowHeight,
     resizable: true,
-    minWidth: 560,
+    minWidth: windowWidth,
     minHeight: 560,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
@@ -68,7 +84,6 @@ function createWindow() {
 
   mainWindow.setMenuBarVisibility(false);
   mainWindow.loadFile(path.join(__dirname, '../renderer/index.html'));
-  mainWindow.webContents.openDevTools();
 
   mainWindow.on('closed', () => {
     mainWindow = null;
@@ -82,8 +97,62 @@ function setAutoStart(enable) {
   });
 }
 
+function getUserPresets(config = loadConfig()) {
+  return (config.userPresets || []).map(preset => ({
+    ...preset,
+    processNames: cleanProcessNames(preset.processNames),
+    recommended: false,
+    isUser: true
+  }));
+}
+
+function getAllAvailablePresets(config = loadConfig()) {
+  return [...getAllPresets(), ...getUserPresets(config)];
+}
+
+function getPresetById(presetId, config = loadConfig()) {
+  return getPreset(presetId) || getUserPresets(config).find(preset => preset.id === presetId) || null;
+}
+
+function cleanPresetText(value, maxLength) {
+  return String(value || '').trim().slice(0, maxLength);
+}
+
+function cleanProcessNames(value) {
+  const entries = Array.isArray(value) ? value : String(value || '').split(/[,，;；\n]+/);
+  return [...new Set(entries
+    .map(item => path.win32.basename(String(item).trim()).slice(0, 80))
+    .filter(Boolean)
+  )].slice(0, 10);
+}
+
+function normalizeBlockedCombos(value) {
+  const seen = new Set();
+  const combos = [];
+  for (const item of Array.isArray(value) ? value : []) {
+    const key = Number(item?.key);
+    const modifiers = {
+      ctrl: Boolean(item?.modifiers?.ctrl),
+      alt: Boolean(item?.modifiers?.alt),
+      shift: Boolean(item?.modifiers?.shift),
+      win: Boolean(item?.modifiers?.win)
+    };
+    if (!Number.isInteger(key) || key < 1 || key > 255 || !Object.values(modifiers).some(Boolean)) continue;
+    const signature = `${modifiers.ctrl}:${modifiers.alt}:${modifiers.shift}:${modifiers.win}:${key}`;
+    if (seen.has(signature)) continue;
+    seen.add(signature);
+    const parts = Object.entries(modifiers).filter(([, enabled]) => enabled).map(([name]) =>
+      name === 'win' ? 'Win' : name[0].toUpperCase() + name.slice(1)
+    );
+    parts.push(getKeyName(key));
+    combos.push({ modifiers, key, name: parts.join(' + ') });
+  }
+  return combos;
+}
+
 function applyPreset(presetId) {
-  const preset = getPreset(presetId);
+  const config = loadConfig();
+  const preset = getPresetById(presetId, config);
   if (!preset) return false;
 
   currentPresetId = presetId;
@@ -92,8 +161,8 @@ function applyPreset(presetId) {
   setBlockedKeys(keys);
   setBlockedCombos(combos);
 
-  const config = loadConfig();
   config.currentPreset = presetId;
+  config.draftSourcePreset = null;
   config.blockedKeys = keys;
   config.blockedCombos = combos;
   saveConfig(config);
@@ -102,20 +171,20 @@ function applyPreset(presetId) {
 }
 
 function setupProcessDetector() {
-  processDetector.onGameDetected((processName) => {
+  processDetector.onGameDetected(async (processName) => {
     console.log('检测到游戏进程:', processName);
     if (mainWindow) {
       mainWindow.webContents.send('game-detected', processName);
     }
-    updateHookState();
+    await updateHookState();
   });
 
-  processDetector.onGameExited((processName) => {
+  processDetector.onGameExited(async (processName) => {
     console.log('游戏进程退出:', processName);
     if (mainWindow) {
       mainWindow.webContents.send('game-exited', processName);
     }
-    updateHookState();
+    await updateHookState();
   });
 }
 
@@ -124,7 +193,7 @@ function updateAutoModeTargets() {
   let processNames = [];
 
   if (config.currentPreset) {
-    const preset = getPreset(config.currentPreset);
+    const preset = getPresetById(config.currentPreset, config);
     if (preset && preset.processNames) {
       processNames = [...preset.processNames];
     }
@@ -133,7 +202,7 @@ function updateAutoModeTargets() {
   processDetector.setTargetProcesses(processNames);
 }
 
-function updateHookState() {
+async function updateHookState() {
   const config = loadConfig();
   const keys = config.blockedKeys || [];
   const combos = config.blockedCombos || [];
@@ -142,26 +211,25 @@ function updateHookState() {
 
   let shouldBeActive = false;
 
-  if (globalModeEnabled) {
+  if (inputDialogActive) {
+    shouldBeActive = false;
+  } else if (globalModeEnabled) {
     shouldBeActive = hasBlocking;
     console.log('[updateHookState] 全局模式启用, hasBlocking:', hasBlocking);
   } else if (autoModeEnabled && processDetector.isGameRunning()) {
     shouldBeActive = hasBlocking;
     console.log('[updateHookState] 自动模式+游戏运行中, hasBlocking:', hasBlocking);
-  } else if (config.enabled) {
-    shouldBeActive = hasBlocking;
-    console.log('[updateHookState] 手动激活, hasBlocking:', hasBlocking);
   }
 
   console.log('[updateHookState] shouldBeActive:', shouldBeActive, '当前active:', status.active);
 
-  if (shouldBeActive && !status.active) {
+  if (shouldBeActive && (!status.active || status.needsRestart)) {
     setBlockedKeys(keys);
     setBlockedCombos(combos);
-    const result = installHook();
+    const result = await installHook();
     console.log('[updateHookState] 安装钩子结果:', result);
   } else if (!shouldBeActive && status.active) {
-    uninstallHook();
+    await uninstallHook();
     console.log('[updateHookState] 卸载钩子');
   }
 
@@ -170,23 +238,70 @@ function updateHookState() {
   }
 }
 
-app.whenReady().then(() => {
+app.whenReady().then(async () => {
   createWindow();
   setupProcessDetector();
+  onStatusChanged(status => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send('hook-status-changed', status);
+    }
+  });
 
   const config = loadConfig();
-  const savedKeys = config.blockedKeys || [];
-  const savedCombos = config.blockedCombos || [];
   autoModeEnabled = config.autoMode || false;
   globalModeEnabled = config.globalMode || false;
+  let configMigrated = false;
+
+  if (config.enabled && !autoModeEnabled && !globalModeEnabled) {
+    config.globalMode = true;
+    globalModeEnabled = true;
+    configMigrated = true;
+  }
+  if (Object.prototype.hasOwnProperty.call(config, 'enabled')) {
+    delete config.enabled;
+    configMigrated = true;
+  }
+
+  if (autoModeEnabled && globalModeEnabled) {
+    config.autoMode = false;
+    autoModeEnabled = false;
+    configMigrated = true;
+  }
+
+  const selectedPreset = getPresetById(config.currentPreset, config);
+  const draftPreset = getPresetById(config.draftSourcePreset, config);
+  if (!selectedPreset && !draftPreset) {
+    const defaultPreset = getAllPresets()[0];
+    config.currentPreset = defaultPreset.id;
+    config.draftSourcePreset = null;
+    config.blockedKeys = [...defaultPreset.blockedKeys];
+    config.blockedCombos = [...(defaultPreset.blockedCombos || [])];
+    configMigrated = true;
+  } else {
+    if (!selectedPreset && config.currentPreset) {
+      config.currentPreset = null;
+      configMigrated = true;
+    }
+    if (!draftPreset && config.draftSourcePreset) {
+      config.draftSourcePreset = null;
+      configMigrated = true;
+    }
+  }
+
+  if (configMigrated) {
+    saveConfig(config);
+  }
+
   currentPresetId = config.currentPreset || null;
+  const savedKeys = config.blockedKeys || [];
+  const savedCombos = config.blockedCombos || [];
 
   if (config.autoStart) {
     setAutoStart(true);
   }
 
   if (currentPresetId) {
-    const preset = getPreset(currentPresetId);
+    const preset = getPresetById(currentPresetId, config);
     if (preset && preset.processNames && preset.processNames.length > 0) {
       processDetector.setTargetProcesses(preset.processNames);
     }
@@ -199,7 +314,7 @@ app.whenReady().then(() => {
     setBlockedCombos(savedCombos);
   }
 
-  updateHookState();
+  await updateHookState();
 
   if (autoModeEnabled) {
     processDetector.startDetection();
@@ -213,7 +328,8 @@ app.whenReady().then(() => {
 });
 
 app.on('window-all-closed', () => {
-  uninstallHook();
+  cancelKeyCapture();
+  void uninstallHook();
   processDetector.stopDetection();
   if (process.platform !== 'darwin') {
     app.quit();
@@ -243,16 +359,31 @@ ipcMain.handle('get-key-name', (event, vkCode) => {
   return getKeyName(vkCode);
 });
 
+ipcMain.handle('capture-key-input', (event, kind) => {
+  return captureKeyInput(kind);
+});
+
+ipcMain.handle('cancel-key-capture', () => {
+  return cancelKeyCapture();
+});
+
+ipcMain.handle('set-input-dialog-active', async (event, active) => {
+  inputDialogActive = Boolean(active);
+  if (inputDialogActive) cancelKeyCapture();
+  await updateHookState();
+  return { success: true, hookActive: getHookStatus().active };
+});
+
 ipcMain.handle('get-config', () => {
   const config = loadConfig();
   return {
     blockedKeys: config.blockedKeys || [],
     blockedCombos: config.blockedCombos || [],
-    enabled: config.enabled || false,
     autoMode: config.autoMode || false,
     autoStart: config.autoStart || false,
     globalMode: config.globalMode || false,
     currentPreset: config.currentPreset || null,
+    draftSourcePreset: config.draftSourcePreset || null,
     minimizeToTray: config.minimizeToTray !== false,
     hookActive: getHookStatus().active,
     detectorStatus: processDetector.getCurrentStatus()
@@ -260,17 +391,122 @@ ipcMain.handle('get-config', () => {
 });
 
 ipcMain.handle('get-all-presets', () => {
-  return getAllPresets();
+  return getAllAvailablePresets();
 });
 
-ipcMain.handle('apply-preset', (event, presetId) => {
+ipcMain.handle('create-user-preset', async (event, payload) => {
+  const config = loadConfig();
+  const name = cleanPresetText(payload?.name, 40);
+  const description = cleanPresetText(payload?.description, 120);
+  const processNames = cleanProcessNames(payload?.processNames);
+  const useCurrentRules = Boolean(payload?.useCurrentRules);
+  if (!name) return { success: false, error: '请输入预设名称' };
+  const blockedKeys = useCurrentRules ? [...(config.blockedKeys || [])] : [];
+  const blockedCombos = useCurrentRules ? [...(config.blockedCombos || [])] : [];
+
+  const preset = {
+    id: `user_${crypto.randomUUID()}`,
+    name,
+    icon: '◆',
+    description: description || '用户自定义按键屏蔽配置',
+    processNames,
+    blockedKeys,
+    blockedCombos,
+    recommended: false,
+    isUser: true
+  };
+
+  config.userPresets = [...(config.userPresets || []), preset];
+  config.currentPreset = preset.id;
+  config.draftSourcePreset = null;
+  config.blockedKeys = blockedKeys;
+  config.blockedCombos = blockedCombos;
+  currentPresetId = preset.id;
+  saveConfig(config);
+  setBlockedKeys(blockedKeys);
+  setBlockedCombos(blockedCombos);
+  updateAutoModeTargets();
+  if (autoModeEnabled) processDetector.checkOnce();
+  await updateHookState();
+  return { success: true, preset, keys: blockedKeys, combos: blockedCombos, presets: getAllAvailablePresets(config) };
+});
+
+ipcMain.handle('update-user-preset', (event, presetId, payload) => {
+  const config = loadConfig();
+  const presets = config.userPresets || [];
+  const index = presets.findIndex(preset => preset.id === presetId);
+  if (index < 0) return { success: false, error: '用户预设不存在' };
+
+  const name = cleanPresetText(payload?.name, 40);
+  const description = cleanPresetText(payload?.description, 120);
+  const processNames = cleanProcessNames(payload?.processNames);
+  if (!name) return { success: false, error: '请输入预设名称' };
+
+  const updated = {
+    ...presets[index],
+    name,
+    description: description || '用户自定义按键屏蔽配置',
+    processNames
+  };
+  if (payload?.useCurrentRules) {
+    updated.blockedKeys = [...(config.blockedKeys || [])];
+    updated.blockedCombos = [...(config.blockedCombos || [])];
+    config.currentPreset = presetId;
+    config.draftSourcePreset = null;
+    currentPresetId = presetId;
+  }
+
+  presets[index] = updated;
+  config.userPresets = presets;
+  saveConfig(config);
+  if (config.currentPreset === presetId) {
+    updateAutoModeTargets();
+    if (autoModeEnabled) processDetector.checkOnce();
+  }
+  return { success: true, preset: { ...updated, isUser: true }, presets: getAllAvailablePresets(config) };
+});
+
+ipcMain.handle('delete-user-preset', async (event, presetId) => {
+  const config = loadConfig();
+  const presets = config.userPresets || [];
+  const index = presets.findIndex(preset => preset.id === presetId);
+  if (index < 0) return { success: false, error: '用户预设不存在' };
+
+  presets.splice(index, 1);
+  config.userPresets = presets;
+  const deletedActiveConfiguration = config.currentPreset === presetId || config.draftSourcePreset === presetId;
+  if (deletedActiveConfiguration) {
+    const fallbackPreset = getPreset('win_only');
+    config.currentPreset = fallbackPreset.id;
+    config.draftSourcePreset = null;
+    config.blockedKeys = [...fallbackPreset.blockedKeys];
+    config.blockedCombos = [...(fallbackPreset.blockedCombos || [])];
+    currentPresetId = fallbackPreset.id;
+    setBlockedKeys(config.blockedKeys);
+    setBlockedCombos(config.blockedCombos);
+  }
+  saveConfig(config);
+  updateAutoModeTargets();
+  if (autoModeEnabled) processDetector.checkOnce();
+  await updateHookState();
+  return {
+    success: true,
+    presets: getAllAvailablePresets(config),
+    currentPreset: config.currentPreset || null,
+    draftSourcePreset: config.draftSourcePreset || null,
+    keys: config.blockedKeys || [],
+    combos: config.blockedCombos || []
+  };
+});
+
+ipcMain.handle('apply-preset', async (event, presetId) => {
   const result = applyPreset(presetId);
   if (!result) {
     return { success: false, error: '预设不存在' };
   }
 
   updateAutoModeTargets();
-  updateHookState();
+  await updateHookState();
 
   return {
     success: true,
@@ -281,44 +517,46 @@ ipcMain.handle('apply-preset', (event, presetId) => {
   };
 });
 
-ipcMain.handle('set-blocked-keys', (event, keys) => {
+ipcMain.handle('set-blocked-keys', async (event, keys, draftSourcePreset) => {
   const config = loadConfig();
   config.blockedKeys = keys;
   config.currentPreset = null;
+  config.draftSourcePreset = getPresetById(draftSourcePreset, config) ? draftSourcePreset : null;
   saveConfig(config);
   setBlockedKeys(keys);
   currentPresetId = null;
+  updateAutoModeTargets();
 
-  updateHookState();
+  await updateHookState();
 
   return { success: true, hookActive: getHookStatus().active };
 });
 
-ipcMain.handle('set-blocked-combos', (event, combos) => {
+ipcMain.handle('set-blocked-combos', async (event, combos, draftSourcePreset) => {
   const config = loadConfig();
-  config.blockedCombos = combos;
+  const normalizedCombos = normalizeBlockedCombos(combos);
+  config.blockedCombos = normalizedCombos;
+  config.currentPreset = null;
+  config.draftSourcePreset = getPresetById(draftSourcePreset, config) ? draftSourcePreset : null;
   saveConfig(config);
-  setBlockedCombos(combos);
+  setBlockedCombos(normalizedCombos);
+  currentPresetId = null;
+  updateAutoModeTargets();
 
-  updateHookState();
+  await updateHookState();
 
-  return { success: true, hookActive: getHookStatus().active };
+  return { success: true, combos: normalizedCombos, hookActive: getHookStatus().active };
 });
 
-ipcMain.handle('toggle-enabled', (event, enabled) => {
-  const config = loadConfig();
-  config.enabled = enabled;
-  saveConfig(config);
-
-  updateHookState();
-
-  return { success: true, hookActive: getHookStatus().active };
-});
-
-ipcMain.handle('toggle-auto-mode', (event, enabled) => {
+ipcMain.handle('toggle-auto-mode', async (event, enabled) => {
   const config = loadConfig();
   config.autoMode = enabled;
   autoModeEnabled = enabled;
+
+  if (enabled) {
+    config.globalMode = false;
+    globalModeEnabled = false;
+  }
   saveConfig(config);
 
   updateAutoModeTargets();
@@ -328,27 +566,37 @@ ipcMain.handle('toggle-auto-mode', (event, enabled) => {
     processDetector.checkOnce();
   } else {
     processDetector.stopDetection();
-    updateHookState();
+    await updateHookState();
   }
 
   return {
     success: true,
     autoMode: enabled,
+    globalMode: globalModeEnabled,
     detectorStatus: processDetector.getCurrentStatus()
   };
 });
 
-ipcMain.handle('toggle-global-mode', (event, enabled) => {
+ipcMain.handle('toggle-global-mode', async (event, enabled) => {
   const config = loadConfig();
   config.globalMode = enabled;
   globalModeEnabled = enabled;
+
+  if (enabled) {
+    config.autoMode = false;
+    autoModeEnabled = false;
+  }
   saveConfig(config);
 
   console.log('[全局模式] 切换为:', enabled);
   console.log('[全局模式] blockedKeys:', config.blockedKeys);
   console.log('[全局模式] blockedCombos:', config.blockedCombos);
 
-  updateHookState();
+  if (enabled) {
+    processDetector.stopDetection();
+  }
+
+  await updateHookState();
 
   const status = getHookStatus();
   console.log('[全局模式] 切换后钩子状态:', status);
@@ -356,6 +604,8 @@ ipcMain.handle('toggle-global-mode', (event, enabled) => {
   return {
     success: true,
     globalMode: enabled,
+    autoMode: autoModeEnabled,
+    detectorStatus: processDetector.getCurrentStatus(),
     hookActive: status.active
   };
 });

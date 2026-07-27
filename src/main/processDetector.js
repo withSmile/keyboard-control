@@ -10,6 +10,11 @@ let checkIntervalMs = 3000;
 
 function setTargetProcesses(processNames) {
   targetProcesses = processNames.map(name => name.toLowerCase());
+  if (currentGameProcess && !targetProcesses.includes(currentGameProcess)) {
+    const exitedProcess = currentGameProcess;
+    currentGameProcess = null;
+    if (onGameExitedCallback) onGameExitedCallback(exitedProcess);
+  }
 }
 
 function setCheckInterval(intervalMs) {

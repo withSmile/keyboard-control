@@ -5,6 +5,7 @@ out/
 .DS_Store
 Thumbs.db
 *.exe
+!src/native/KeyboardHookHost.exe
 *.msi
 *.zip
 release/

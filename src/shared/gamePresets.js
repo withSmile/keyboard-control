@@ -1,4 +1,14 @@
 const GAME_PRESETS = {
+  'win_only': {
+    id: 'win_only',
+    name: '基础Win键锁定',
+    icon: '🔒',
+    description: '最基础配置，仅锁定左右Win键',
+    processNames: [],
+    blockedKeys: [0x5B, 0x5C],
+    blockedCombos: [],
+    recommended: false
+  },
   'delta_force': {
     id: 'delta_force',
     name: '三角洲行动',
@@ -100,16 +110,6 @@ const GAME_PRESETS = {
       { modifiers: { win: true }, key: 0x09, name: 'Win+Tab' },
       { modifiers: { win: true }, key: 0x4C, name: 'Win+L' }
     ],
-    recommended: false
-  },
-  'win_only': {
-    id: 'win_only',
-    name: '基础Win键锁定',
-    icon: '🔒',
-    description: '最基础配置，仅锁定左右Win键',
-    processNames: [],
-    blockedKeys: [0x5B, 0x5C],
-    blockedCombos: [],
     recommended: false
   }
 };
