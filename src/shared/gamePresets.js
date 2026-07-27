@@ -12,6 +12,15 @@ const GAME_PRESETS = {
       0x7A,
       0x2C
     ],
+    blockedCombos: [
+      { modifiers: { alt: true }, key: 0x09, name: 'Alt+Tab' },
+      { modifiers: { alt: true }, key: 0x1B, name: 'Alt+Esc' },
+      { modifiers: { win: true }, key: 0x44, name: 'Win+D' },
+      { modifiers: { win: true }, key: 0x45, name: 'Win+E' },
+      { modifiers: { win: true }, key: 0x52, name: 'Win+R' },
+      { modifiers: { win: true }, key: 0x09, name: 'Win+Tab' },
+      { modifiers: { ctrl: true, shift: true }, key: 0x1B, name: 'Ctrl+Shift+Esc' }
+    ],
     recommended: true
   },
   'fps_general': {
@@ -25,6 +34,11 @@ const GAME_PRESETS = {
       0x5C,
       0x7B,
       0x2C
+    ],
+    blockedCombos: [
+      { modifiers: { alt: true }, key: 0x09, name: 'Alt+Tab' },
+      { modifiers: { alt: true }, key: 0x1B, name: 'Alt+Esc' },
+      { modifiers: { win: true }, key: 0x44, name: 'Win+D' }
     ],
     recommended: false
   },
@@ -40,6 +54,10 @@ const GAME_PRESETS = {
       0x7B,
       0x70,
       0x2C
+    ],
+    blockedCombos: [
+      { modifiers: { alt: true }, key: 0x09, name: 'Alt+Tab' },
+      { modifiers: { win: true }, key: 0x44, name: 'Win+D' }
     ],
     recommended: false
   },
@@ -70,6 +88,18 @@ const GAME_PRESETS = {
       0x2C,
       0x1B
     ],
+    blockedCombos: [
+      { modifiers: { alt: true }, key: 0x09, name: 'Alt+Tab' },
+      { modifiers: { alt: true }, key: 0x1B, name: 'Alt+Esc' },
+      { modifiers: { alt: true }, key: 0x73, name: 'Alt+F4' },
+      { modifiers: { ctrl: true }, key: 0x1B, name: 'Ctrl+Esc' },
+      { modifiers: { ctrl: true, shift: true }, key: 0x1B, name: 'Ctrl+Shift+Esc' },
+      { modifiers: { win: true }, key: 0x44, name: 'Win+D' },
+      { modifiers: { win: true }, key: 0x45, name: 'Win+E' },
+      { modifiers: { win: true }, key: 0x52, name: 'Win+R' },
+      { modifiers: { win: true }, key: 0x09, name: 'Win+Tab' },
+      { modifiers: { win: true }, key: 0x4C, name: 'Win+L' }
+    ],
     recommended: false
   },
   'win_only': {
@@ -79,6 +109,7 @@ const GAME_PRESETS = {
     description: '最基础配置，仅锁定左右Win键',
     processNames: [],
     blockedKeys: [0x5B, 0x5C],
+    blockedCombos: [],
     recommended: false
   }
 };

@@ -1,5 +1,6 @@
 let state = {
   blockedKeys: new Set(),
+  blockedCombos: [],
   enabled: false,
   autoMode: false,
   autoStart: false,
@@ -9,30 +10,54 @@ let state = {
 };
 
 let allKeys = [];
+let keyNameMap = {};
 let CATEGORIES = [];
 let allPresets = [];
 let gameRunning = false;
 let currentGameProcess = null;
 
-document.addEventListener('DOMContentLoaded', async () => {
-  allKeys = window.electronAPI.getAllKeys();
-  CATEGORIES = window.electronAPI.getCategories();
-  allPresets = await window.electronAPI.getAllPresets();
+function getKeyName(vkCode) {
+  return keyNameMap[vkCode] || `VK(${vkCode})`;
+}
 
-  await loadConfig();
-  setupTabs();
-  renderPresets();
-  renderCategoryTabs();
-  renderKeys();
-  renderSelectedKeys();
-  updateStatus();
-  bindEvents();
-  setupGameListeners();
+document.addEventListener('DOMContentLoaded', async () => {
+  try {
+    console.log('DOM加载完成，开始初始化...');
+    allKeys = await window.electronAPI.getAllKeys();
+    console.log('按键列表:', allKeys.length);
+    keyNameMap = {};
+    allKeys.forEach(k => { keyNameMap[k.vkCode] = k.name; });
+    CATEGORIES = await window.electronAPI.getCategories();
+    console.log('分类列表:', CATEGORIES);
+    allPresets = await window.electronAPI.getAllPresets();
+    console.log('预设列表:', allPresets.length);
+
+    await loadConfig();
+    console.log('配置加载完成');
+    setupTabs();
+    console.log('Tab设置完成');
+    renderPresets();
+    renderCategoryTabs();
+    renderKeys();
+    renderSelectedKeys();
+    updateStatus();
+    bindEvents();
+    setupGameListeners();
+    console.log('初始化完成');
+  } catch (error) {
+    console.error('初始化失败:', error);
+    document.body.insertAdjacentHTML('afterbegin', `
+      <div style="position:fixed;top:0;left:0;right:0;background:#ef4444;color:#fff;padding:12px;z-index:99999;font-size:12px;">
+        初始化错误: ${error.message}
+      </div>
+    `);
+  }
 });
 
 async function loadConfig() {
   const config = await window.electronAPI.getConfig();
   state.blockedKeys = new Set(config.blockedKeys);
+  state.blockedCombos = config.blockedCombos || [];
   state.enabled = config.enabled;
   state.autoMode = config.autoMode;
   state.autoStart = config.autoStart;
@@ -76,7 +101,7 @@ function renderPresets() {
       <h4>${preset.name}</h4>
       <p>${preset.description}</p>
       <div class="preset-meta">
-        <span>${preset.blockedKeys.length} 键锁定</span>
+        <span>${preset.blockedKeys.length} 单键 + ${(preset.blockedCombos || []).length} 组合</span>
         <span class="${preset.processNames && preset.processNames.length > 0 ? 'auto-detect' : ''}">
           ${preset.processNames && preset.processNames.length > 0 ? '● 自动检测' : '○ 手动'}
         </span>
@@ -96,6 +121,7 @@ async function applyPreset(presetId) {
   const result = await window.electronAPI.applyPreset(presetId);
   if (result.success) {
     state.blockedKeys = new Set(result.keys);
+    state.blockedCombos = result.combos || [];
     state.currentPreset = result.preset.id;
     state.enabled = result.hookActive;
     document.getElementById('enableToggle').checked = result.hookActive;
@@ -191,10 +217,12 @@ function renderSelectedKeys() {
   const container = document.getElementById('selectedKeys');
   const countEl = document.getElementById('selectedCount');
   const keys = Array.from(state.blockedKeys);
+  const combos = state.blockedCombos || [];
+  const totalCount = keys.length + combos.length;
 
-  countEl.textContent = keys.length;
+  countEl.textContent = totalCount;
 
-  if (keys.length === 0) {
+  if (totalCount === 0) {
     container.innerHTML = `
       <div class="empty-state">
         <p>尚未选择任何按键</p>
@@ -204,14 +232,33 @@ function renderSelectedKeys() {
     return;
   }
 
-  container.innerHTML = keys
-    .sort((a, b) => a - b)
-    .map(vk => `
-      <div class="selected-key">
-        <span>${window.electronAPI.getKeyName(vk)}</span>
-        <button class="remove-btn" data-vk="${vk}">×</button>
-      </div>
-    `).join('');
+  let html = '';
+
+  if (keys.length > 0) {
+    html += `<div class="keys-section"><div class="keys-section-title">单键 (${keys.length})</div><div class="selected-keys-row">`;
+    html += keys
+      .sort((a, b) => a - b)
+      .map(vk => `
+        <div class="selected-key">
+          <span>${getKeyName(vk)}</span>
+          <button class="remove-btn" data-vk="${vk}">×</button>
+        </div>
+      `).join('');
+    html += `</div></div>`;
+  }
+
+  if (combos.length > 0) {
+    html += `<div class="keys-section"><div class="keys-section-title">组合键 (${combos.length})</div><div class="selected-keys-row">`;
+    html += combos
+      .map((combo, idx) => `
+        <div class="selected-key combo-key">
+          <span>${combo.name || formatComboName(combo)}</span>
+        </div>
+      `).join('');
+    html += `</div></div>`;
+  }
+
+  container.innerHTML = html;
 
   container.querySelectorAll('.remove-btn').forEach(btn => {
     btn.addEventListener('click', () => {
@@ -219,6 +266,16 @@ function renderSelectedKeys() {
       removeKey(vkCode);
     });
   });
+}
+
+function formatComboName(combo) {
+  const parts = [];
+  if (combo.modifiers?.ctrl) parts.push('Ctrl');
+  if (combo.modifiers?.alt) parts.push('Alt');
+  if (combo.modifiers?.shift) parts.push('Shift');
+  if (combo.modifiers?.win) parts.push('Win');
+  parts.push(`VK(${combo.key})`);
+  return parts.join(' + ');
 }
 
 function toggleKey(vkCode) {
@@ -259,10 +316,12 @@ function updateStatus() {
 
   badge.classList.remove('active', 'auto-active');
 
+  const hasBlocking = state.blockedKeys.size > 0 || (state.blockedCombos && state.blockedCombos.length > 0);
+
   if (state.autoMode && gameRunning) {
     badge.classList.add('auto-active');
     statusText.textContent = '作战中';
-  } else if (state.enabled && state.blockedKeys.size > 0) {
+  } else if (state.enabled && hasBlocking) {
     badge.classList.add('active');
     statusText.textContent = '已激活';
   } else {
@@ -388,10 +447,12 @@ function bindEvents() {
   });
 
   const clearBtn = document.getElementById('clearBtn');
-  clearBtn.addEventListener('click', () => {
+  clearBtn.addEventListener('click', async () => {
     state.blockedKeys = new Set();
+    state.blockedCombos = [];
     state.currentPreset = null;
-    saveBlockedKeys();
+    await saveBlockedKeys();
+    await window.electronAPI.setBlockedCombos([]);
     renderKeys();
     renderSelectedKeys();
     renderPresets();

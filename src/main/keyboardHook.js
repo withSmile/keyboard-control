@@ -45,10 +45,33 @@ const UnhookWindowsHookEx = user32.func(
 let hookHandle = 0;
 let registeredCb = null;
 let blockedKeys = new Set();
+let blockedCombos = [];
 let isHookActive = false;
+
+const modifierState = {
+  ctrl: 0,
+  alt: 0,
+  shift: 0,
+  win: 0
+};
+
+const MODIFIER_KEYS = {
+  0xA0: 'shift',
+  0xA1: 'shift',
+  0xA2: 'ctrl',
+  0xA3: 'ctrl',
+  0xA4: 'alt',
+  0xA5: 'alt',
+  0x5B: 'win',
+  0x5C: 'win'
+};
 
 function setBlockedKeys(keys) {
   blockedKeys = new Set(keys);
+}
+
+function setBlockedCombos(combos) {
+  blockedCombos = combos || [];
 }
 
 function addBlockedKey(vkCode) {
@@ -63,15 +86,55 @@ function isKeyBlocked(vkCode) {
   return blockedKeys.has(vkCode);
 }
 
+function isComboBlocked(vkCode) {
+  for (const combo of blockedCombos) {
+    const modifiers = combo.modifiers || {};
+    const ctrlPressed = modifierState.ctrl > 0;
+    const altPressed = modifierState.alt > 0;
+    const shiftPressed = modifierState.shift > 0;
+    const winPressed = modifierState.win > 0;
+    if (ctrlPressed === !!modifiers.ctrl &&
+        altPressed === !!modifiers.alt &&
+        shiftPressed === !!modifiers.shift &&
+        winPressed === !!modifiers.win &&
+        vkCode === combo.key) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function updateModifierState(vkCode, isDown) {
+  const modifier = MODIFIER_KEYS[vkCode];
+  if (modifier) {
+    if (isDown) {
+      modifierState[modifier]++;
+    } else {
+      modifierState[modifier] = Math.max(0, modifierState[modifier] - 1);
+    }
+  }
+}
+
 function keyboardHookProc(nCode, wParam, lParam) {
   try {
     if (nCode === HC_ACTION) {
       const kbStruct = koffi.as(lParam, KBDLLHOOKSTRUCT);
       const vkCode = kbStruct.vkCode;
+      const isDown = (wParam === WM_KEYDOWN || wParam === WM_SYSKEYDOWN);
+      const isUp = (wParam === WM_KEYUP || wParam === WM_SYSKEYUP);
+
+      if (isDown || isUp) {
+        updateModifierState(vkCode, isDown);
+      }
 
       if (blockedKeys.has(vkCode)) {
-        if (wParam === WM_KEYDOWN || wParam === WM_SYSKEYDOWN ||
-            wParam === WM_KEYUP || wParam === WM_SYSKEYUP) {
+        if (isDown || isUp) {
+          return 1;
+        }
+      }
+
+      if (isDown && blockedCombos.length > 0) {
+        if (isComboBlocked(vkCode)) {
           return 1;
         }
       }
@@ -126,6 +189,7 @@ module.exports = {
   installHook,
   uninstallHook,
   setBlockedKeys,
+  setBlockedCombos,
   addBlockedKey,
   removeBlockedKey,
   isKeyBlocked,

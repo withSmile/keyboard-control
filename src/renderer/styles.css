@@ -58,7 +58,7 @@ body::before {
     var(--scanline) 4px
   );
   pointer-events: none;
-  z-index: 9999;
+  z-index: 1;
   opacity: 0.3;
 }
 
@@ -71,7 +71,7 @@ body::after {
   bottom: 0;
   background: radial-gradient(ellipse at center, transparent 0%, rgba(0,0,0,0.3) 100%);
   pointer-events: none;
-  z-index: 9998;
+  z-index: 1;
 }
 
 .app {
@@ -80,7 +80,7 @@ body::after {
   flex-direction: column;
   overflow: hidden;
   position: relative;
-  z-index: 1;
+  z-index: 10;
 }
 
 ::-webkit-scrollbar {
@@ -683,6 +683,12 @@ input:checked + .slider::before {
 .selected-keys {
   min-height: 50px;
   display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.selected-keys-row {
+  display: flex;
   flex-wrap: wrap;
   gap: 6px;
 }
@@ -713,6 +719,37 @@ input:checked + .slider::before {
 
 .selected-key .remove-btn:hover {
   opacity: 1;
+}
+
+.selected-key.combo-key {
+  background: rgba(249, 115, 22, 0.15);
+  border-color: rgba(249, 115, 22, 0.4);
+  color: var(--accent);
+}
+
+.keys-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.keys-section-title {
+  font-size: 10px;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.keys-section-title::before {
+  content: '';
+  width: 3px;
+  height: 10px;
+  background: var(--accent);
+  opacity: 0.6;
 }
 
 .empty-state {

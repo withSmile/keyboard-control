@@ -1,9 +1,10 @@
 const { app, BrowserWindow, ipcMain } = require('electron');
 const path = require('path');
 const fs = require('fs');
-const { installHook, uninstallHook, setBlockedKeys, getHookStatus } = require('./keyboardHook');
+const { installHook, uninstallHook, setBlockedKeys, setBlockedCombos, getHookStatus } = require('./keyboardHook');
 const processDetector = require('./processDetector');
 const { GAME_PRESETS, getAllPresets, getPreset } = require('../shared/gamePresets');
+const { getAllKeys, CATEGORIES, getKeyName } = require('../shared/keyCodes');
 
 let mainWindow = null;
 let autoModeEnabled = false;
@@ -24,6 +25,7 @@ function loadConfig() {
   }
   return {
     blockedKeys: [],
+    blockedCombos: [],
     enabled: false,
     autoMode: false,
     autoStart: false,
@@ -82,14 +84,17 @@ function applyPreset(presetId) {
 
   currentPresetId = presetId;
   const keys = [...preset.blockedKeys];
+  const combos = [...(preset.blockedCombos || [])];
   setBlockedKeys(keys);
+  setBlockedCombos(combos);
 
   const config = loadConfig();
   config.currentPreset = presetId;
   config.blockedKeys = keys;
+  config.blockedCombos = combos;
   saveConfig(config);
 
-  return { keys, preset };
+  return { keys, combos, preset };
 }
 
 function setupProcessDetector() {
@@ -98,7 +103,10 @@ function setupProcessDetector() {
     if (autoModeEnabled) {
       const config = loadConfig();
       const keys = config.blockedKeys || [];
-      if (keys.length > 0 && !getHookStatus().active) {
+      const combos = config.blockedCombos || [];
+      if ((keys.length > 0 || combos.length > 0) && !getHookStatus().active) {
+        setBlockedKeys(keys);
+        setBlockedCombos(combos);
         installHook();
         if (mainWindow) {
           mainWindow.webContents.send('game-detected', processName);
@@ -140,6 +148,7 @@ app.whenReady().then(() => {
 
   const config = loadConfig();
   const savedKeys = config.blockedKeys || [];
+  const savedCombos = config.blockedCombos || [];
   const enabled = config.enabled || false;
   autoModeEnabled = config.autoMode || false;
   currentPresetId = config.currentPreset || null;
@@ -158,8 +167,11 @@ app.whenReady().then(() => {
   if (savedKeys.length > 0) {
     setBlockedKeys(savedKeys);
   }
+  if (savedCombos.length > 0) {
+    setBlockedCombos(savedCombos);
+  }
 
-  if (enabled && savedKeys.length > 0) {
+  if (enabled && (savedKeys.length > 0 || savedCombos.length > 0)) {
     installHook();
   }
 
@@ -182,10 +194,23 @@ app.on('window-all-closed', () => {
   }
 });
 
+ipcMain.handle('get-all-keys', () => {
+  return getAllKeys();
+});
+
+ipcMain.handle('get-categories', () => {
+  return CATEGORIES;
+});
+
+ipcMain.handle('get-key-name', (event, vkCode) => {
+  return getKeyName(vkCode);
+});
+
 ipcMain.handle('get-config', () => {
   const config = loadConfig();
   return {
     blockedKeys: config.blockedKeys || [],
+    blockedCombos: config.blockedCombos || [],
     enabled: config.enabled || false,
     autoMode: config.autoMode || false,
     autoStart: config.autoStart || false,
@@ -208,10 +233,11 @@ ipcMain.handle('apply-preset', (event, presetId) => {
 
   const config = loadConfig();
   const enabled = config.enabled || false;
+  const hasKeys = result.keys.length > 0 || (result.combos && result.combos.length > 0);
 
-  if (enabled && result.keys.length > 0 && !getHookStatus().active) {
+  if (enabled && hasKeys && !getHookStatus().active) {
     installHook();
-  } else if ((!enabled || result.keys.length === 0) && getHookStatus().active) {
+  } else if ((!enabled || !hasKeys) && getHookStatus().active) {
     uninstallHook();
   }
 
@@ -220,6 +246,7 @@ ipcMain.handle('apply-preset', (event, presetId) => {
   return {
     success: true,
     keys: result.keys,
+    combos: result.combos || [],
     hookActive: getHookStatus().active,
     preset: result.preset
   };
@@ -234,9 +261,29 @@ ipcMain.handle('set-blocked-keys', (event, keys) => {
   currentPresetId = null;
 
   const status = getHookStatus();
-  if (status.active && keys.length === 0) {
+  const combos = config.blockedCombos || [];
+  const hasBlocking = keys.length > 0 || combos.length > 0;
+  if (status.active && !hasBlocking) {
     uninstallHook();
-  } else if (!status.active && keys.length > 0 && (config.enabled || false)) {
+  } else if (!status.active && hasBlocking && (config.enabled || false)) {
+    installHook();
+  }
+
+  return { success: true, hookActive: getHookStatus().active };
+});
+
+ipcMain.handle('set-blocked-combos', (event, combos) => {
+  const config = loadConfig();
+  config.blockedCombos = combos;
+  saveConfig(config);
+  setBlockedCombos(combos);
+
+  const status = getHookStatus();
+  const keys = config.blockedKeys || [];
+  const hasBlocking = keys.length > 0 || combos.length > 0;
+  if (status.active && !hasBlocking) {
+    uninstallHook();
+  } else if (!status.active && hasBlocking && (config.enabled || false)) {
     installHook();
   }
 
@@ -248,8 +295,11 @@ ipcMain.handle('toggle-enabled', (event, enabled) => {
   config.enabled = enabled;
   saveConfig(config);
   const blockedKeys = config.blockedKeys || [];
+  const blockedCombos = config.blockedCombos || [];
 
-  if (enabled && blockedKeys.length > 0) {
+  if (enabled && (blockedKeys.length > 0 || blockedCombos.length > 0)) {
+    setBlockedKeys(blockedKeys);
+    setBlockedCombos(blockedCombos);
     const result = installHook();
     return { success: result, hookActive: getHookStatus().active };
   } else {
