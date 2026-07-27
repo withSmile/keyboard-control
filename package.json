@@ -1,0 +1,62 @@
+{
+  "name": "keyboard-control",
+  "version": "1.0.0",
+  "description": "游戏键盘防误触工具 - 屏蔽指定按键，防止游戏时误触",
+  "main": "src/main/main.js",
+  "scripts": {
+    "start": "electron .",
+    "build": "electron-builder",
+    "build:win": "electron-builder --win",
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://gitee.com/withsmile_1/keyboard-control.git"
+  },
+  "keywords": [
+    "keyboard",
+    "blocker",
+    "gaming",
+    "electron",
+    "windows"
+  ],
+  "author": "",
+  "license": "ISC",
+  "devDependencies": {
+    "electron": "^43.2.0",
+    "electron-builder": "^26.15.3"
+  },
+  "dependencies": {
+    "koffi": "^3.1.2"
+  },
+  "build": {
+    "appId": "com.keyboardcontrol.app",
+    "productName": "游戏键盘防误触",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "src/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": ["x64"]
+        },
+        {
+          "target": "portable",
+          "arch": ["x64"]
+        }
+      ],
+      "artifactName": "${productName}-${version}-${arch}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true
+    }
+  }
+}

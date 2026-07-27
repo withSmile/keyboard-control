@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>游戏键盘防误触</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app">
+    <header class="header">
+      <div class="header-content">
+        <div class="logo">
+          <div class="logo-icon">⌨️</div>
+          <div class="logo-text">
+            <h1>游戏键盘防误触</h1>
+            <p>屏蔽误触按键，专注游戏体验</p>
+          </div>
+        </div>
+        <div class="status-badge" id="statusBadge">
+          <span class="status-dot"></span>
+          <span class="status-text">未启用</span>
+        </div>
+      </div>
+    </header>
+
+    <section class="control-section">
+      <div class="toggle-container">
+        <div class="toggle-info">
+          <h2>启用屏蔽</h2>
+          <p>开启后，选中的按键将被拦截</p>
+        </div>
+        <label class="switch">
+          <input type="checkbox" id="enableToggle">
+          <span class="slider"></span>
+        </label>
+      </div>
+    </section>
+
+    <section class="quick-section">
+      <h3 class="section-title">快捷预设</h3>
+      <div class="preset-buttons">
+        <button class="preset-btn" data-preset="win">屏蔽 Win 键</button>
+        <button class="preset-btn" data-preset="fkeys">屏蔽功能键</button>
+        <button class="preset-btn" data-preset="modifiers">屏蔽修饰键</button>
+        <button class="preset-btn" data-preset="clear">清空选择</button>
+      </div>
+    </section>
+
+    <section class="keys-section">
+      <div class="section-header">
+        <h3 class="section-title">选择要屏蔽的按键</h3>
+        <div class="search-box">
+          <input type="text" id="searchInput" placeholder="搜索按键...">
+        </div>
+      </div>
+      <div class="category-tabs" id="categoryTabs"></div>
+      <div class="keys-grid" id="keysGrid"></div>
+    </section>
+
+    <section class="selected-section">
+      <div class="section-header">
+        <h3 class="section-title">已屏蔽的按键</h3>
+        <span class="count-badge" id="selectedCount">0</span>
+      </div>
+      <div class="selected-keys" id="selectedKeys">
+        <div class="empty-state">
+          <p>尚未选择任何按键</p>
+          <span>从上方点击按键添加到屏蔽列表</span>
+        </div>
+      </div>
+    </section>
+
+    <footer class="footer">
+      <div class="tip">
+        <span class="tip-icon">💡</span>
+        <span>提示：软件启动后自动加载上次的配置</span>
+      </div>
+    </footer>
+  </div>
+
+  <script src="renderer.js"></script>
+</body>
+</html>
