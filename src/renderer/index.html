@@ -24,60 +24,130 @@
       </div>
     </header>
 
-    <section class="control-section">
-      <div class="toggle-container">
-        <div class="toggle-info">
-          <h2>启用屏蔽</h2>
-          <p>开启后，选中的按键将被拦截</p>
-        </div>
-        <label class="switch">
-          <input type="checkbox" id="enableToggle">
-          <span class="slider"></span>
-        </label>
-      </div>
-    </section>
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="presets">🎮 游戏预设</button>
+      <button class="tab-btn" data-tab="keys">⌨️ 按键管理</button>
+      <button class="tab-btn" data-tab="settings">⚙️ 设置</button>
+    </div>
 
-    <section class="quick-section">
-      <h3 class="section-title">快捷预设</h3>
-      <div class="preset-buttons">
-        <button class="preset-btn" data-preset="win">屏蔽 Win 键</button>
-        <button class="preset-btn" data-preset="fkeys">屏蔽功能键</button>
-        <button class="preset-btn" data-preset="modifiers">屏蔽修饰键</button>
-        <button class="preset-btn" data-preset="clear">清空选择</button>
-      </div>
-    </section>
-
-    <section class="keys-section">
-      <div class="section-header">
-        <h3 class="section-title">选择要屏蔽的按键</h3>
-        <div class="search-box">
-          <input type="text" id="searchInput" placeholder="搜索按键...">
+    <div class="tab-content active" id="tab-presets">
+      <section class="control-section">
+        <div class="toggle-container">
+          <div class="toggle-info">
+            <h2>手动屏蔽</h2>
+            <p>立即启用当前配置的按键屏蔽</p>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="enableToggle">
+            <span class="slider"></span>
+          </label>
         </div>
-      </div>
-      <div class="category-tabs" id="categoryTabs"></div>
-      <div class="keys-grid" id="keysGrid"></div>
-    </section>
+      </section>
 
-    <section class="selected-section">
-      <div class="section-header">
-        <h3 class="section-title">已屏蔽的按键</h3>
-        <span class="count-badge" id="selectedCount">0</span>
-      </div>
-      <div class="selected-keys" id="selectedKeys">
-        <div class="empty-state">
-          <p>尚未选择任何按键</p>
-          <span>从上方点击按键添加到屏蔽列表</span>
+      <section class="auto-mode-section">
+        <div class="toggle-container">
+          <div class="toggle-info">
+            <h2>🟢 自动模式</h2>
+            <p>检测到游戏自动开启屏蔽，退出游戏自动关闭</p>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="autoModeToggle">
+            <span class="slider"></span>
+          </label>
         </div>
-      </div>
-    </section>
+        <div class="auto-status" id="autoStatus">
+          <span class="auto-status-icon">⏳</span>
+          <span class="auto-status-text">等待检测...</span>
+        </div>
+      </section>
+
+      <section class="presets-section">
+        <h3 class="section-title">选择游戏预设</h3>
+        <div class="presets-grid" id="presetsGrid"></div>
+      </section>
+    </div>
+
+    <div class="tab-content" id="tab-keys">
+      <section class="custom-section">
+        <div class="custom-header">
+          <h3 class="section-title">自定义屏蔽按键</h3>
+          <span class="preset-tag" id="currentPresetTag" style="display:none;"></span>
+        </div>
+        <div class="quick-actions">
+          <button class="preset-btn" id="clearBtn">清空选择</button>
+          <div class="search-box">
+            <input type="text" id="searchInput" placeholder="搜索按键...">
+          </div>
+        </div>
+        <div class="category-tabs" id="categoryTabs"></div>
+        <div class="keys-grid" id="keysGrid"></div>
+      </section>
+
+      <section class="selected-section">
+        <div class="section-header">
+          <h3 class="section-title">已屏蔽的按键</h3>
+          <span class="count-badge" id="selectedCount">0</span>
+        </div>
+        <div class="selected-keys" id="selectedKeys">
+          <div class="empty-state">
+            <p>尚未选择任何按键</p>
+            <span>从上方点击按键添加到屏蔽列表</span>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <div class="tab-content" id="tab-settings">
+      <section class="settings-section">
+        <h3 class="section-title">基础设置</h3>
+
+        <div class="setting-item">
+          <div class="setting-info">
+            <div class="setting-icon">🚀</div>
+            <div>
+              <h4>开机自启</h4>
+              <p>电脑开机时自动启动本软件</p>
+            </div>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="autoStartToggle">
+            <span class="slider"></span>
+          </label>
+        </div>
+
+        <div class="setting-item">
+          <div class="setting-info">
+            <div class="setting-icon">🎮</div>
+            <div>
+              <h4>自动模式</h4>
+              <p>检测到游戏进程时自动启用屏蔽</p>
+            </div>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="autoModeToggle2">
+            <span class="slider"></span>
+          </label>
+        </div>
+      </section>
+
+      <section class="settings-section">
+        <h3 class="section-title">关于</h3>
+        <div class="about-info">
+          <p>游戏键盘防误触 v1.1.0</p>
+          <p class="about-desc">基于 Windows 低级键盘钩子实现，在系统层面拦截指定按键，为游戏体验保驾护航。</p>
+        </div>
+      </section>
+    </div>
 
     <footer class="footer">
-      <div class="tip">
+      <div class="tip" id="footerTip">
         <span class="tip-icon">💡</span>
-        <span>提示：软件启动后自动加载上次的配置</span>
+        <span>提示：选择游戏预设后开启自动模式，启动游戏自动屏蔽</span>
       </div>
     </footer>
   </div>
+
+  <div class="toast" id="toast"></div>
 
   <script src="renderer.js"></script>
 </body>

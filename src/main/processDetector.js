@@ -1,0 +1,113 @@
+const { exec } = require('child_process');
+
+let isDetecting = false;
+let detectInterval = null;
+let currentGameProcess = null;
+let onGameDetectedCallback = null;
+let onGameExitedCallback = null;
+let targetProcesses = [];
+let checkIntervalMs = 3000;
+
+function setTargetProcesses(processNames) {
+  targetProcesses = processNames.map(name => name.toLowerCase());
+}
+
+function setCheckInterval(intervalMs) {
+  checkIntervalMs = intervalMs;
+}
+
+function onGameDetected(callback) {
+  onGameDetectedCallback = callback;
+}
+
+function onGameExited(callback) {
+  onGameExitedCallback = callback;
+}
+
+function checkProcesses() {
+  return new Promise((resolve, reject) => {
+    exec('tasklist /FO CSV /NH', { windowsHide: true }, (error, stdout, stderr) => {
+      if (error) {
+        reject(error);
+        return;
+      }
+
+      const runningProcesses = stdout.split('\n')
+        .map(line => {
+          const match = line.match(/"([^"]+)"/);
+          return match ? match[1].toLowerCase() : null;
+        })
+        .filter(Boolean);
+
+      const foundProcess = targetProcesses.find(p =>
+        runningProcesses.includes(p)
+      );
+
+      resolve(foundProcess || null);
+    });
+  });
+}
+
+async function checkOnce() {
+  try {
+    const foundProcess = await checkProcesses();
+
+    if (foundProcess && !currentGameProcess) {
+      currentGameProcess = foundProcess;
+      if (onGameDetectedCallback) {
+        onGameDetectedCallback(foundProcess);
+      }
+    } else if (!foundProcess && currentGameProcess) {
+      const exitedProcess = currentGameProcess;
+      currentGameProcess = null;
+      if (onGameExitedCallback) {
+        onGameExitedCallback(exitedProcess);
+      }
+    }
+
+    return { running: !!foundProcess, process: foundProcess };
+  } catch (e) {
+    console.error('检测进程失败:', e);
+    return { running: false, process: null, error: e.message };
+  }
+}
+
+function startDetection() {
+  if (isDetecting) return;
+
+  isDetecting = true;
+  checkOnce();
+  detectInterval = setInterval(() => {
+    checkOnce();
+  }, checkIntervalMs);
+}
+
+function stopDetection() {
+  if (!isDetecting) return;
+
+  isDetecting = false;
+  if (detectInterval) {
+    clearInterval(detectInterval);
+    detectInterval = null;
+  }
+  currentGameProcess = null;
+}
+
+function getCurrentStatus() {
+  return {
+    detecting: isDetecting,
+    currentProcess: currentGameProcess,
+    targetProcesses: [...targetProcesses]
+  };
+}
+
+module.exports = {
+  setTargetProcesses,
+  setCheckInterval,
+  onGameDetected,
+  onGameExited,
+  checkOnce,
+  startDetection,
+  stopDetection,
+  getCurrentStatus
+};
