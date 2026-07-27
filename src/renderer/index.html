@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>游戏键盘防误触</title>
+  <title>战术按键屏蔽系统</title>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -11,30 +11,56 @@
     <header class="header">
       <div class="header-content">
         <div class="logo">
-          <div class="logo-icon">⌨️</div>
+          <div class="logo-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="#f97316" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="2" y="6" width="20" height="12" rx="1"/>
+              <path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01"/>
+              <path d="M6 14h.01M10 14h.01M14 14h.01M18 14h.01"/>
+              <path d="M8 6V4M16 6V4"/>
+              <path d="M12 6v2"/>
+            </svg>
+          </div>
           <div class="logo-text">
-            <h1>游戏键盘防误触</h1>
-            <p>屏蔽误触按键，专注游戏体验</p>
+            <h1>战术按键屏蔽</h1>
+            <p>TACTICAL KEYBOARD LOCK</p>
           </div>
         </div>
         <div class="status-badge" id="statusBadge">
           <span class="status-dot"></span>
-          <span class="status-text">未启用</span>
+          <span class="status-text">待机中</span>
         </div>
       </div>
     </header>
 
     <div class="tabs">
-      <button class="tab-btn active" data-tab="presets">🎮 游戏预设</button>
-      <button class="tab-btn" data-tab="keys">⌨️ 按键管理</button>
-      <button class="tab-btn" data-tab="settings">⚙️ 设置</button>
+      <button class="tab-btn active" data-tab="presets">
+        <svg style="width:14px;height:14px;display:inline-block;vertical-align:-2px;margin-right:6px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 2l2.39 4.84L20 7.74l-4 3.9.94 5.48L12 14.77 7.06 17.12 8 11.64l-4-3.9 5.61-.9L12 2z"/>
+        </svg>
+        作战预设
+      </button>
+      <button class="tab-btn" data-tab="keys">
+        <svg style="width:14px;height:14px;display:inline-block;vertical-align:-2px;margin-right:6px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="2" y="6" width="20" height="12" rx="1"/>
+          <path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01"/>
+          <path d="M6 14h.01M10 14h.01M14 14h.01M18 14h.01"/>
+        </svg>
+        按键配置
+      </button>
+      <button class="tab-btn" data-tab="settings">
+        <svg style="width:14px;height:14px;display:inline-block;vertical-align:-2px;margin-right:6px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="3"/>
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+        </svg>
+        系统设置
+      </button>
     </div>
 
     <div class="tab-content active" id="tab-presets">
       <section class="control-section">
         <div class="toggle-container">
           <div class="toggle-info">
-            <h2>手动屏蔽</h2>
+            <h2>手动激活</h2>
             <p>立即启用当前配置的按键屏蔽</p>
           </div>
           <label class="switch">
@@ -47,8 +73,8 @@
       <section class="auto-mode-section">
         <div class="toggle-container">
           <div class="toggle-info">
-            <h2>🟢 自动模式</h2>
-            <p>检测到游戏自动开启屏蔽，退出游戏自动关闭</p>
+            <h2>自动作战模式</h2>
+            <p>检测到游戏自动激活屏蔽，退出自动解除</p>
           </div>
           <label class="switch">
             <input type="checkbox" id="autoModeToggle">
@@ -57,12 +83,12 @@
         </div>
         <div class="auto-status" id="autoStatus">
           <span class="auto-status-icon">⏳</span>
-          <span class="auto-status-text">等待检测...</span>
+          <span class="auto-status-text">系统待机中...</span>
         </div>
       </section>
 
       <section class="presets-section">
-        <h3 class="section-title">选择游戏预设</h3>
+        <h3 class="section-title">选择作战预设</h3>
         <div class="presets-grid" id="presetsGrid"></div>
       </section>
     </div>
@@ -74,7 +100,7 @@
           <span class="preset-tag" id="currentPresetTag" style="display:none;"></span>
         </div>
         <div class="quick-actions">
-          <button class="preset-btn" id="clearBtn">清空选择</button>
+          <button class="preset-btn" id="clearBtn">清空配置</button>
           <div class="search-box">
             <input type="text" id="searchInput" placeholder="搜索按键...">
           </div>
@@ -85,13 +111,13 @@
 
       <section class="selected-section">
         <div class="section-header">
-          <h3 class="section-title">已屏蔽的按键</h3>
+          <h3 class="section-title">已锁定按键</h3>
           <span class="count-badge" id="selectedCount">0</span>
         </div>
         <div class="selected-keys" id="selectedKeys">
           <div class="empty-state">
-            <p>尚未选择任何按键</p>
-            <span>从上方点击按键添加到屏蔽列表</span>
+            <p>未配置屏蔽按键</p>
+            <span>从上方点击按键添加至锁定列表</span>
           </div>
         </div>
       </section>
@@ -99,14 +125,18 @@
 
     <div class="tab-content" id="tab-settings">
       <section class="settings-section">
-        <h3 class="section-title">基础设置</h3>
+        <h3 class="section-title">基础配置</h3>
 
         <div class="setting-item">
           <div class="setting-info">
-            <div class="setting-icon">🚀</div>
+            <div class="setting-icon">
+              <svg style="width:18px;height:18px;" viewBox="0 0 24 24" fill="none" stroke="#f97316" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M5 12H3l9-9 9 9h-2v8h-4v-6h-6v6H7v-8z"/>
+              </svg>
+            </div>
             <div>
               <h4>开机自启</h4>
-              <p>电脑开机时自动启动本软件</p>
+              <p>系统启动时自动运行本程序</p>
             </div>
           </div>
           <label class="switch">
@@ -117,10 +147,15 @@
 
         <div class="setting-item">
           <div class="setting-info">
-            <div class="setting-icon">🎮</div>
+            <div class="setting-icon">
+              <svg style="width:18px;height:18px;" viewBox="0 0 24 24" fill="none" stroke="#22c55e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="10"/>
+                <path d="M12 6v6l4 2"/>
+              </svg>
+            </div>
             <div>
-              <h4>自动模式</h4>
-              <p>检测到游戏进程时自动启用屏蔽</p>
+              <h4>自动作战模式</h4>
+              <p>检测到游戏进程自动启用屏蔽</p>
             </div>
           </div>
           <label class="switch">
@@ -131,18 +166,22 @@
       </section>
 
       <section class="settings-section">
-        <h3 class="section-title">关于</h3>
+        <h3 class="section-title">系统信息</h3>
         <div class="about-info">
-          <p>游戏键盘防误触 v1.1.0</p>
-          <p class="about-desc">基于 Windows 低级键盘钩子实现，在系统层面拦截指定按键，为游戏体验保驾护航。</p>
+          <p>战术按键屏蔽系统 v1.2.0</p>
+          <p class="about-desc">基于 Windows 低级键盘钩子实现，系统级拦截指定按键。专为战术射击游戏优化，确保游戏过程中零误触干扰。</p>
         </div>
       </section>
     </div>
 
     <footer class="footer">
       <div class="tip" id="footerTip">
-        <span class="tip-icon">💡</span>
-        <span>提示：选择游戏预设后开启自动模式，启动游戏自动屏蔽</span>
+        <span class="tip-icon">
+          <svg style="width:12px;height:12px;vertical-align:-1px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z"/>
+          </svg>
+        </span>
+        <span>提示：选择作战预设后开启自动模式，启动游戏自动激活屏蔽</span>
       </div>
     </footer>
   </div>

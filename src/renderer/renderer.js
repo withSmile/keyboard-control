@@ -70,8 +70,10 @@ function renderPresets() {
       <h4>${preset.name}</h4>
       <p>${preset.description}</p>
       <div class="preset-meta">
-        ${preset.blockedKeys.length} 个按键
-        ${preset.processNames && preset.processNames.length > 0 ? ' · 支持自动检测' : ''}
+        <span>${preset.blockedKeys.length} 键锁定</span>
+        <span class="${preset.processNames && preset.processNames.length > 0 ? 'auto-detect' : ''}">
+          ${preset.processNames && preset.processNames.length > 0 ? '● 自动检测' : '○ 手动'}
+        </span>
       </div>
     </div>
   `).join('');
@@ -253,12 +255,12 @@ function updateStatus() {
 
   if (state.autoMode && gameRunning) {
     badge.classList.add('auto-active');
-    statusText.textContent = '自动运行中';
+    statusText.textContent = '作战中';
   } else if (state.enabled && state.blockedKeys.size > 0) {
     badge.classList.add('active');
-    statusText.textContent = '运行中';
+    statusText.textContent = '已激活';
   } else {
-    statusText.textContent = '未启用';
+    statusText.textContent = '待机中';
   }
 }
 
@@ -269,21 +271,21 @@ function updateAutoStatus(detectorStatus) {
 
   if (!state.autoMode) {
     statusEl.classList.remove('running');
-    iconEl.textContent = '⏸️';
-    textEl.textContent = '自动模式未开启';
+    iconEl.textContent = '⏸';
+    textEl.textContent = '自动模式未启用';
     return;
   }
 
   if (detectorStatus && detectorStatus.currentProcess) {
     statusEl.classList.add('running');
-    iconEl.textContent = '🎮';
-    textEl.textContent = `检测到游戏：${detectorStatus.currentProcess}`;
+    iconEl.textContent = '✓';
+    textEl.textContent = `已检测到：${detectorStatus.currentProcess}`;
     gameRunning = true;
     currentGameProcess = detectorStatus.currentProcess;
   } else {
     statusEl.classList.remove('running');
-    iconEl.textContent = '👀';
-    textEl.textContent = '正在监视游戏进程...';
+    iconEl.textContent = '◎';
+    textEl.textContent = '正在扫描游戏进程...';
     gameRunning = false;
     currentGameProcess = null;
   }

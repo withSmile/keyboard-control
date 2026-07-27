@@ -3,7 +3,7 @@ const GAME_PRESETS = {
     id: 'delta_force',
     name: '三角洲行动',
     icon: '🎯',
-    description: '专为三角洲行动优化，屏蔽游戏中容易误触的系统按键',
+    description: '三角洲行动专用配置，屏蔽易误触的系统按键',
     processNames: ['DeltaForce.exe'],
     blockedKeys: [
       0x5B,
@@ -16,9 +16,9 @@ const GAME_PRESETS = {
   },
   'fps_general': {
     id: 'fps_general',
-    name: 'FPS游戏通用',
+    name: 'FPS战术通用',
     icon: '🔫',
-    description: '通用FPS游戏防误触配置，屏蔽常用误触系统键',
+    description: 'FPS射击游戏通用防误触配置',
     processNames: [],
     blockedKeys: [
       0x5B,
@@ -30,9 +30,9 @@ const GAME_PRESETS = {
   },
   'moba_general': {
     id: 'moba_general',
-    name: 'MOBA游戏通用',
+    name: 'MOBA竞技通用',
     icon: '⚔️',
-    description: '适用于英雄联盟、DOTA2等MOBA游戏',
+    description: '适用于英雄联盟等MOBA竞技游戏',
     processNames: ['LeagueClient.exe', 'League of Legends.exe'],
     blockedKeys: [
       0x5B,
@@ -46,8 +46,8 @@ const GAME_PRESETS = {
   'fullscreen_immersion': {
     id: 'fullscreen_immersion',
     name: '全屏沉浸模式',
-    icon: '🎮',
-    description: '全面屏蔽系统干扰键，最大程度保持游戏沉浸',
+    icon: '🛡️',
+    description: '全面屏蔽系统干扰，最大程度保持沉浸',
     processNames: [],
     blockedKeys: [
       0x5B,
@@ -74,9 +74,9 @@ const GAME_PRESETS = {
   },
   'win_only': {
     id: 'win_only',
-    name: '仅屏蔽Win键',
-    icon: '⌨️',
-    description: '最基础的防误触，仅屏蔽左右Win键',
+    name: '基础Win键锁定',
+    icon: '🔒',
+    description: '最基础配置，仅锁定左右Win键',
     processNames: [],
     blockedKeys: [0x5B, 0x5C],
     recommended: false
