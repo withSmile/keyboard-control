@@ -68,8 +68,13 @@ function checkProcesses() {
         })
         .filter(Boolean);
 
-      const foundProcess = targetProcesses.find(p =>
-        runningProcesses.includes(p)
+      // Games may append a launcher, anti-cheat, or build suffix to the
+      // configured executable name. Treat a matching executable prefix as
+      // the same target so entering fullscreen does not disable the hook.
+      const foundProcess = targetProcesses.find(target =>
+        runningProcesses.some(running =>
+          running === target || running.startsWith(target.replace(/\.exe$/, ''))
+        )
       );
 
       resolve(foundProcess || null);

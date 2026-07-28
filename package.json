@@ -1,6 +1,6 @@
 {
   "name": "keyboard-control",
-  "version": "1.0.0",
+  "version": "1.4.0",
   "description": "哨兵助手 - 游戏按键屏蔽防误触工具",
   "main": "src/main/main.js",
   "scripts": {
@@ -33,11 +33,14 @@
   "build": {
     "appId": "com.keyboardcontrol.app",
     "productName": "哨兵助手",
+    "publish": null,
     "directories": {
       "output": "dist"
     },
+    "icon": "assets/app-icon.ico",
     "files": [
       "src/**/*",
+      "assets/**/*",
       "package.json"
     ],
     "extraResources": [
@@ -47,6 +50,7 @@
       }
     ],
     "win": {
+      "requestedExecutionLevel": "requireAdministrator",
       "target": [
         {
           "target": "nsis",
@@ -60,14 +64,17 @@
             "x64"
           ]
         }
-      ],
-      "artifactName": "${productName}-${version}-${arch}.${ext}"
+      ]
     },
     "nsis": {
+      "artifactName": "${productName}-${version}-${arch}-setup.${ext}",
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true
+    },
+    "portable": {
+      "artifactName": "${productName}-${version}-${arch}-portable.${ext}"
     }
   }
 }

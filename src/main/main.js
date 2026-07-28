@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, screen, dialog } = require('electron');
+const { app, BrowserWindow, ipcMain, screen, dialog, Tray, Menu } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
@@ -18,6 +18,7 @@ const { getAllKeys, CATEGORIES, getKeyName } = require('../shared/keyCodes');
 const { getTklLayout, getNumpadLayout, getLayoutPresets } = require('../shared/keyboardLayout');
 
 let mainWindow = null;
+let tray = null;
 let autoModeEnabled = false;
 let globalModeEnabled = false;
 let currentPresetId = null;
@@ -87,6 +88,60 @@ function createWindow() {
 
   mainWindow.on('closed', () => {
     mainWindow = null;
+  });
+
+  mainWindow.on('minimize', (event) => {
+    const config = loadConfig();
+    if (config.minimizeToTray !== false) {
+      event.preventDefault();
+      mainWindow.hide();
+    }
+  });
+
+  createTray();
+}
+
+function createTray() {
+  const iconPath = path.join(__dirname, '../../assets/app-icon.ico');
+  if (!fs.existsSync(iconPath)) {
+    tray = new Tray(path.join(__dirname, '../../assets/delta-force-icon.jpg'));
+  } else {
+    tray = new Tray(iconPath);
+  }
+
+  const contextMenu = Menu.buildFromTemplate([
+    {
+      label: '显示窗口',
+      click: () => {
+        if (mainWindow) {
+          mainWindow.show();
+          mainWindow.focus();
+        }
+      }
+    },
+    {
+      label: '退出',
+      click: () => {
+        if (mainWindow) {
+          mainWindow.destroy();
+        }
+        app.quit();
+      }
+    }
+  ]);
+
+  tray.setToolTip('哨兵助手');
+  tray.setContextMenu(contextMenu);
+
+  tray.on('click', () => {
+    if (mainWindow) {
+      if (mainWindow.isVisible()) {
+        mainWindow.hide();
+      } else {
+        mainWindow.show();
+        mainWindow.focus();
+      }
+    }
   });
 }
 
@@ -192,14 +247,20 @@ function updateAutoModeTargets() {
   const config = loadConfig();
   let processNames = [];
 
-  if (config.currentPreset) {
-    const preset = getPresetById(config.currentPreset, config);
-    if (preset && preset.processNames) {
+  // Editing a preset creates a draft and clears currentPreset. Keep the
+  // source preset's process targets so auto mode continues to follow the game.
+  const targetPresetId = config.currentPreset || config.draftSourcePreset;
+  if (targetPresetId) {
+    const preset = getPresetById(targetPresetId, config);
+    if (preset && Array.isArray(preset.processNames)) {
       processNames = [...preset.processNames];
     }
   }
 
   processDetector.setTargetProcesses(processNames);
+  if (autoModeEnabled) {
+    void processDetector.checkOnce();
+  }
 }
 
 async function updateHookState() {
@@ -300,12 +361,7 @@ app.whenReady().then(async () => {
     setAutoStart(true);
   }
 
-  if (currentPresetId) {
-    const preset = getPresetById(currentPresetId, config);
-    if (preset && preset.processNames && preset.processNames.length > 0) {
-      processDetector.setTargetProcesses(preset.processNames);
-    }
-  }
+  updateAutoModeTargets();
 
   if (savedKeys.length > 0) {
     setBlockedKeys(savedKeys);
@@ -524,7 +580,6 @@ ipcMain.handle('create-user-preset', async (event, payload) => {
   setBlockedKeys(blockedKeys);
   setBlockedCombos(blockedCombos);
   updateAutoModeTargets();
-  if (autoModeEnabled) processDetector.checkOnce();
   await updateHookState();
   return { success: true, preset, keys: blockedKeys, combos: blockedCombos, presets: getAllAvailablePresets(config) };
 });
@@ -559,7 +614,6 @@ ipcMain.handle('update-user-preset', (event, presetId, payload) => {
   saveConfig(config);
   if (config.currentPreset === presetId) {
     updateAutoModeTargets();
-    if (autoModeEnabled) processDetector.checkOnce();
   }
   return { success: true, preset: { ...updated, isUser: true }, presets: getAllAvailablePresets(config) };
 });
@@ -585,7 +639,6 @@ ipcMain.handle('delete-user-preset', async (event, presetId) => {
   }
   saveConfig(config);
   updateAutoModeTargets();
-  if (autoModeEnabled) processDetector.checkOnce();
   await updateHookState();
   return {
     success: true,

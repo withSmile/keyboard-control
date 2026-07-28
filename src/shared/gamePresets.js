@@ -14,7 +14,7 @@ const GAME_PRESETS = {
     name: '三角洲行动',
     icon: '🎯',
     description: '三角洲行动专用配置，屏蔽易误触的系统按键',
-    processNames: ['DeltaForce.exe'],
+    processNames: ['DeltaForceClient-Win64-Shipping.exe', 'delta_force_launcher.exe'],
     blockedKeys: [
       0x5B,
       0x5C,
