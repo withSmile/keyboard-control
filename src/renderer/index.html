@@ -160,6 +160,58 @@
             <span class="slider"></span>
           </label>
         </div>
+
+        <div class="setting-item">
+          <div class="setting-info">
+            <div class="setting-icon" aria-hidden="true">时</div>
+            <div>
+              <h4>桌面悬浮时钟</h4>
+              <p>在桌面和窗口化全屏游戏上显示当前时间</p>
+            </div>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="overlayEnabledToggle">
+            <span class="slider"></span>
+          </label>
+        </div>
+
+        <div class="setting-item" id="overlayTopmostSetting">
+          <div class="setting-info">
+            <div class="setting-icon" aria-hidden="true">顶</div>
+            <div>
+              <h4>悬浮时钟始终置顶</h4>
+              <p>让时钟保持在普通窗口和无边框全屏游戏上方</p>
+            </div>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="overlayTopmostToggle">
+            <span class="slider"></span>
+          </label>
+        </div>
+
+        <div class="overlay-position-actions">
+          <span class="overlay-position-label">快速位置</span>
+          <div class="overlay-position-grid" aria-label="悬浮时钟快速位置">
+            <button type="button" data-overlay-position="top-left" title="左上角" aria-label="左上角">↖</button>
+            <button type="button" data-overlay-position="top-center" title="顶部居中" aria-label="顶部居中">↑</button>
+            <button type="button" data-overlay-position="top-right" title="右上角" aria-label="右上角">↗</button>
+            <button type="button" data-overlay-position="bottom-left" title="左下角" aria-label="左下角">↙</button>
+            <button type="button" data-overlay-position="bottom-center" title="底部居中" aria-label="底部居中">↓</button>
+            <button type="button" data-overlay-position="bottom-right" title="右下角" aria-label="右下角">↘</button>
+          </div>
+          <button type="button" class="preset-btn" id="adjustOverlayPositionBtn">拖动微调</button>
+        </div>
+
+        <div class="overlay-appearance-controls" id="overlayAppearanceControls">
+          <label>
+            <span>背景深浅 <output id="overlayLightnessValue">27</output></span>
+            <input type="range" id="overlayLightnessRange" min="8" max="52" step="1" value="27">
+          </label>
+          <label>
+            <span>背景透明度 <output id="overlayOpacityValue">78%</output></span>
+            <input type="range" id="overlayOpacityRange" min="35" max="95" step="1" value="78">
+          </label>
+        </div>
       </section>
 
       <section class="settings-section">

@@ -18,11 +18,20 @@ const { getAllKeys, CATEGORIES, getKeyName } = require('../shared/keyCodes');
 const { getTklLayout, getNumpadLayout, getLayoutPresets } = require('../shared/keyboardLayout');
 
 let mainWindow = null;
+let overlayWindow = null;
 let tray = null;
 let autoModeEnabled = false;
 let globalModeEnabled = false;
 let currentPresetId = null;
 let inputDialogActive = false;
+let passwordRefreshTimer = null;
+
+const PASSWORD_SOURCES = [
+  'https://huodong2.4399.com/gameboxtools/sjzmrmm/api/password.php',
+  'https://api.suyanw.cn/api/delta_mima.php?type=json',
+  'https://api.suyanw.cn/api/delta_mima2.php?type=text'
+];
+const PASSWORD_MAPS = ['零号大坝', '长弓溪谷', '巴克什', '航天基地', '潮汐监狱'];
 
 function getConfigPath() {
   return path.join(app.getPath('userData'), 'config.json');
@@ -46,7 +55,11 @@ function loadConfig() {
     currentPreset: 'win_only',
     draftSourcePreset: null,
     userPresets: [],
-    minimizeToTray: true
+    minimizeToTray: true,
+    overlayEnabled: true,
+    overlayAlwaysOnTop: true,
+    overlayPosition: null,
+    overlayAppearance: { lightness: 27, opacity: 78 }
   };
 }
 
@@ -61,6 +74,116 @@ function saveConfig(config) {
   } catch (e) {
     console.error('保存配置失败:', e);
   }
+}
+
+function getLocalDateKey(date = new Date()) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+function extractPasswordEntries(value) {
+  const entries = [];
+  const visit = node => {
+    if (!node || typeof node !== 'object') return;
+    if (Array.isArray(node)) {
+      node.forEach(visit);
+      return;
+    }
+
+    const mapName = String(node.mapName || node.map || node.name || '').trim();
+    const secret = String(node.secret || node.password || node.code || node.pwd || '').trim();
+    if (PASSWORD_MAPS.includes(mapName) && /^\d{4}$/.test(secret)) {
+      entries.push({ mapName, secret });
+    }
+    Object.values(node).forEach(visit);
+  };
+  visit(value);
+
+  const unique = new Map(entries.map(item => [item.mapName, item]));
+  return PASSWORD_MAPS.map(mapName => unique.get(mapName)).filter(Boolean);
+}
+
+function extractPasswordsFromText(text) {
+  const entries = [];
+  for (const mapName of PASSWORD_MAPS) {
+    const index = text.indexOf(mapName);
+    if (index < 0) continue;
+    const nearby = text.slice(index, index + 80);
+    const match = nearby.match(/\b(\d{4})\b/);
+    if (match) entries.push({ mapName, secret: match[1] });
+  }
+  return entries;
+}
+
+async function requestDailyPasswords() {
+  for (const url of PASSWORD_SOURCES) {
+    try {
+      const response = await fetch(url, {
+        headers: { 'user-agent': 'Sentinel-Overlay/1.4' },
+        signal: AbortSignal.timeout(8000)
+      });
+      if (!response.ok) continue;
+      const text = await response.text();
+      let entries = [];
+      try {
+        const parsed = JSON.parse(text);
+        if (parsed.date && parsed.date !== getLocalDateKey()) continue;
+        entries = extractPasswordEntries(parsed);
+      } catch {
+        const now = new Date();
+        const textDate = text.match(/更新日期[：:]\s*(\d{1,2})月(\d{1,2})日/);
+        if (textDate && (Number(textDate[1]) !== now.getMonth() + 1 || Number(textDate[2]) !== now.getDate())) continue;
+        entries = extractPasswordsFromText(text);
+      }
+      if (entries.length > 0) return entries;
+    } catch (error) {
+      console.warn('每日密码源请求失败:', url, error.message);
+    }
+  }
+  return [];
+}
+
+function sendDailyPasswords(data) {
+  if (overlayWindow && !overlayWindow.isDestroyed()) {
+    overlayWindow.webContents.send('daily-passwords', data);
+  }
+}
+
+function normalizeOverlayAppearance(value) {
+  return {
+    lightness: Math.min(52, Math.max(8, Number(value?.lightness) || 27)),
+    opacity: Math.min(95, Math.max(35, Number(value?.opacity) || 78))
+  };
+}
+
+function sendOverlayAppearance() {
+  if (overlayWindow && !overlayWindow.isDestroyed()) {
+    overlayWindow.webContents.send('overlay-appearance', normalizeOverlayAppearance(loadConfig().overlayAppearance));
+  }
+}
+
+async function refreshDailyPasswords() {
+  clearTimeout(passwordRefreshTimer);
+  const date = getLocalDateKey();
+  const entries = await requestDailyPasswords();
+  const config = loadConfig();
+  let data;
+
+  if (entries.length > 0) {
+    data = { date, entries, updatedAt: Date.now(), stale: false };
+    config.dailyPasswords = data;
+    saveConfig(config);
+  } else if (config.dailyPasswords?.date === date && config.dailyPasswords.entries?.length) {
+    data = { ...config.dailyPasswords, stale: true };
+  } else {
+    data = { date, entries: [], updatedAt: null, stale: false };
+  }
+
+  sendDailyPasswords(data);
+  passwordRefreshTimer = setTimeout(refreshDailyPasswords, entries.length > 0 ? 60 * 60 * 1000 : 10 * 60 * 1000);
+  return data;
 }
 
 function createWindow() {
@@ -99,6 +222,102 @@ function createWindow() {
   });
 
   createTray();
+}
+
+function getOverlayPosition(config, width, height) {
+  const saved = config.overlayPosition;
+  if (saved && Number.isFinite(saved.x) && Number.isFinite(saved.y)) {
+    const display = screen.getAllDisplays().find(display => {
+      const bounds = display.bounds;
+      return saved.x < bounds.x + bounds.width && saved.x + width > bounds.x &&
+        saved.y < bounds.y + bounds.height && saved.y + height > bounds.y;
+    });
+    if (display) {
+      const area = display.workArea;
+      return {
+        x: Math.min(Math.max(Math.round(saved.x), area.x), area.x + area.width - width),
+        y: Math.min(Math.max(Math.round(saved.y), area.y), area.y + area.height - height)
+      };
+    }
+  }
+
+  const area = screen.getPrimaryDisplay().workArea;
+  return {
+    x: area.x + area.width - width - 24,
+    y: area.y + 24
+  };
+}
+
+function applyOverlayTopmost(enabled) {
+  if (!overlayWindow || overlayWindow.isDestroyed()) return;
+  overlayWindow.setAlwaysOnTop(Boolean(enabled), enabled ? 'screen-saver' : 'normal');
+  overlayWindow.setVisibleOnAllWorkspaces(Boolean(enabled), { visibleOnFullScreen: Boolean(enabled) });
+}
+
+function setOverlayEditMode(enabled) {
+  if (!overlayWindow || overlayWindow.isDestroyed()) return false;
+  overlayWindow.setIgnoreMouseEvents(!enabled, { forward: true });
+  overlayWindow.setFocusable(Boolean(enabled));
+  overlayWindow.webContents.send('overlay-edit-mode', Boolean(enabled));
+  if (enabled) {
+    overlayWindow.showInactive();
+    applyOverlayTopmost(true);
+  } else {
+    applyOverlayTopmost(loadConfig().overlayAlwaysOnTop !== false);
+  }
+  return true;
+}
+
+function createOverlayWindow() {
+  if (overlayWindow && !overlayWindow.isDestroyed()) return overlayWindow;
+
+  const config = loadConfig();
+  if (config.overlayEnabled === false) return null;
+
+  const width = 390;
+  const height = 140;
+  const position = getOverlayPosition(config, width, height);
+  overlayWindow = new BrowserWindow({
+    ...position,
+    width,
+    height,
+    frame: false,
+    transparent: true,
+    backgroundColor: '#00000000',
+    resizable: false,
+    movable: true,
+    minimizable: false,
+    maximizable: false,
+    fullscreenable: false,
+    skipTaskbar: true,
+    hasShadow: false,
+    show: false,
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false
+    }
+  });
+
+  overlayWindow.loadFile(path.join(__dirname, '../renderer/overlay.html'));
+  overlayWindow.setIgnoreMouseEvents(true, { forward: true });
+  applyOverlayTopmost(config.overlayAlwaysOnTop !== false);
+  overlayWindow.once('ready-to-show', () => {
+    overlayWindow?.showInactive();
+    sendOverlayAppearance();
+    void refreshDailyPasswords();
+  });
+  overlayWindow.on('moved', () => {
+    if (!overlayWindow || overlayWindow.isDestroyed()) return;
+    const [x, y] = overlayWindow.getPosition();
+    const latestConfig = loadConfig();
+    latestConfig.overlayPosition = { x, y };
+    saveConfig(latestConfig);
+  });
+  overlayWindow.on('closed', () => {
+    overlayWindow = null;
+  });
+  return overlayWindow;
 }
 
 function createTray() {
@@ -309,6 +528,7 @@ app.whenReady().then(async () => {
   });
 
   const config = loadConfig();
+  createOverlayWindow();
   autoModeEnabled = config.autoMode || false;
   globalModeEnabled = config.globalMode || false;
   let configMigrated = false;
@@ -384,6 +604,7 @@ app.whenReady().then(async () => {
 });
 
 app.on('window-all-closed', () => {
+  clearTimeout(passwordRefreshTimer);
   cancelKeyCapture();
   void uninstallHook();
   processDetector.stopDetection();
@@ -441,6 +662,9 @@ ipcMain.handle('get-config', () => {
     currentPreset: config.currentPreset || null,
     draftSourcePreset: config.draftSourcePreset || null,
     minimizeToTray: config.minimizeToTray !== false,
+    overlayEnabled: config.overlayEnabled !== false,
+    overlayAlwaysOnTop: config.overlayAlwaysOnTop !== false,
+    overlayAppearance: normalizeOverlayAppearance(config.overlayAppearance),
     hookActive: getHookStatus().active,
     detectorStatus: processDetector.getCurrentStatus()
   };
@@ -767,6 +991,69 @@ ipcMain.handle('toggle-auto-start', (event, enabled) => {
   saveConfig(config);
   setAutoStart(enabled);
   return { success: true, autoStart: enabled };
+});
+
+ipcMain.handle('set-overlay-enabled', (event, enabled) => {
+  const config = loadConfig();
+  config.overlayEnabled = Boolean(enabled);
+  saveConfig(config);
+  if (enabled) {
+    createOverlayWindow();
+  } else {
+    clearTimeout(passwordRefreshTimer);
+    if (overlayWindow && !overlayWindow.isDestroyed()) overlayWindow.destroy();
+  }
+  return { enabled: config.overlayEnabled };
+});
+
+ipcMain.handle('set-overlay-always-on-top', (event, enabled) => {
+  const config = loadConfig();
+  config.overlayAlwaysOnTop = Boolean(enabled);
+  saveConfig(config);
+  applyOverlayTopmost(config.overlayAlwaysOnTop);
+  return { alwaysOnTop: config.overlayAlwaysOnTop };
+});
+
+ipcMain.handle('start-overlay-positioning', () => {
+  if (!overlayWindow || overlayWindow.isDestroyed()) createOverlayWindow();
+  return { success: setOverlayEditMode(true) };
+});
+
+ipcMain.handle('set-overlay-position', (event, position) => {
+  const allowed = new Set([
+    'top-left', 'top-center', 'top-right',
+    'bottom-left', 'bottom-center', 'bottom-right'
+  ]);
+  if (!allowed.has(position)) return { success: false };
+  if (!overlayWindow || overlayWindow.isDestroyed()) createOverlayWindow();
+  if (!overlayWindow || overlayWindow.isDestroyed()) return { success: false };
+
+  const bounds = overlayWindow.getBounds();
+  const area = screen.getDisplayMatching(bounds).workArea;
+  const margin = 24;
+  const x = position.endsWith('left')
+    ? area.x + margin
+    : position.endsWith('right')
+      ? area.x + area.width - bounds.width - margin
+      : area.x + Math.round((area.width - bounds.width) / 2);
+  const y = position.startsWith('top')
+    ? area.y + margin
+    : area.y + area.height - bounds.height - margin;
+
+  overlayWindow.setPosition(x, y, true);
+  return { success: true, x, y };
+});
+
+ipcMain.handle('set-overlay-appearance', (event, appearance) => {
+  const config = loadConfig();
+  config.overlayAppearance = normalizeOverlayAppearance(appearance);
+  saveConfig(config);
+  sendOverlayAppearance();
+  return config.overlayAppearance;
+});
+
+ipcMain.handle('finish-overlay-positioning', () => {
+  return { success: setOverlayEditMode(false) };
 });
 
 ipcMain.handle('get-hook-status', () => {

@@ -4,6 +4,9 @@ let state = {
   autoMode: false,
   autoStart: false,
   globalMode: false,
+  overlayEnabled: true,
+  overlayAlwaysOnTop: true,
+  overlayAppearance: { lightness: 27, opacity: 78 },
   currentPreset: null,
   draftSourcePreset: null,
   currentCategory: '全部',
@@ -97,6 +100,9 @@ async function loadConfig() {
   state.autoMode = config.autoMode;
   state.autoStart = config.autoStart;
   state.globalMode = config.globalMode || false;
+  state.overlayEnabled = config.overlayEnabled !== false;
+  state.overlayAlwaysOnTop = config.overlayAlwaysOnTop !== false;
+  state.overlayAppearance = config.overlayAppearance || state.overlayAppearance;
   state.currentPreset = config.currentPreset;
   state.draftSourcePreset = config.draftSourcePreset || null;
 
@@ -105,6 +111,27 @@ async function loadConfig() {
   updateAutoStatus(config.detectorStatus);
   updateStatus();
   updateModeSegmented();
+  document.getElementById('autoStartToggle').checked = state.autoStart;
+  document.getElementById('overlayEnabledToggle').checked = state.overlayEnabled;
+  document.getElementById('overlayTopmostToggle').checked = state.overlayAlwaysOnTop;
+  document.getElementById('overlayLightnessRange').value = state.overlayAppearance.lightness;
+  document.getElementById('overlayOpacityRange').value = state.overlayAppearance.opacity;
+  document.getElementById('overlayLightnessValue').textContent = state.overlayAppearance.lightness;
+  document.getElementById('overlayOpacityValue').textContent = `${state.overlayAppearance.opacity}%`;
+  updateOverlayControls();
+}
+
+function updateOverlayControls() {
+  const topmostToggle = document.getElementById('overlayTopmostToggle');
+  const adjustButton = document.getElementById('adjustOverlayPositionBtn');
+  if (topmostToggle) topmostToggle.disabled = !state.overlayEnabled;
+  if (adjustButton) adjustButton.disabled = !state.overlayEnabled;
+  document.querySelectorAll('[data-overlay-position]').forEach(button => {
+    button.disabled = !state.overlayEnabled;
+  });
+  document.querySelectorAll('#overlayAppearanceControls input').forEach(input => {
+    input.disabled = !state.overlayEnabled;
+  });
 }
 
 function setupTabs() {
@@ -1367,6 +1394,50 @@ function bindEvents() {
     } else {
       showToast('已取消开机自启');
     }
+  });
+
+  const overlayEnabledToggle = document.getElementById('overlayEnabledToggle');
+  overlayEnabledToggle.addEventListener('change', async () => {
+    state.overlayEnabled = overlayEnabledToggle.checked;
+    await window.electronAPI.setOverlayEnabled(state.overlayEnabled);
+    updateOverlayControls();
+    showToast(state.overlayEnabled ? '悬浮时钟已显示' : '悬浮时钟已隐藏', 'success');
+  });
+
+  const overlayTopmostToggle = document.getElementById('overlayTopmostToggle');
+  overlayTopmostToggle.addEventListener('change', async () => {
+    state.overlayAlwaysOnTop = overlayTopmostToggle.checked;
+    await window.electronAPI.setOverlayAlwaysOnTop(state.overlayAlwaysOnTop);
+    showToast(state.overlayAlwaysOnTop ? '悬浮时钟已置顶' : '已取消始终置顶', 'success');
+  });
+
+  document.getElementById('adjustOverlayPositionBtn').addEventListener('click', async () => {
+    await window.electronAPI.startOverlayPositioning();
+    showToast('请拖动悬浮时钟，完成后点击悬浮窗中的“完成”', 'success');
+  });
+
+  document.querySelectorAll('[data-overlay-position]').forEach(button => {
+    button.addEventListener('click', async () => {
+      await window.electronAPI.setOverlayPosition(button.dataset.overlayPosition);
+    });
+  });
+
+  const lightnessRange = document.getElementById('overlayLightnessRange');
+  const opacityRange = document.getElementById('overlayOpacityRange');
+  const updateOverlayAppearance = debounce(async () => {
+    state.overlayAppearance = {
+      lightness: Number(lightnessRange.value),
+      opacity: Number(opacityRange.value)
+    };
+    await window.electronAPI.setOverlayAppearance(state.overlayAppearance);
+  }, 80);
+  lightnessRange.addEventListener('input', () => {
+    document.getElementById('overlayLightnessValue').textContent = lightnessRange.value;
+    updateOverlayAppearance();
+  });
+  opacityRange.addEventListener('input', () => {
+    document.getElementById('overlayOpacityValue').textContent = `${opacityRange.value}%`;
+    updateOverlayAppearance();
   });
 
   document.getElementById('exportConfigBtn').addEventListener('click', async () => {
