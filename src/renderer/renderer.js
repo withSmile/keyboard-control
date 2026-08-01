@@ -7,6 +7,8 @@ let state = {
   overlayEnabled: true,
   overlayAlwaysOnTop: true,
   overlayAppearance: { lightness: 27, opacity: 78 },
+  overlayContentMode: 'auto',
+  overlayContext: null,
   currentPreset: null,
   draftSourcePreset: null,
   currentCategory: '全部',
@@ -103,6 +105,8 @@ async function loadConfig() {
   state.overlayEnabled = config.overlayEnabled !== false;
   state.overlayAlwaysOnTop = config.overlayAlwaysOnTop !== false;
   state.overlayAppearance = config.overlayAppearance || state.overlayAppearance;
+  state.overlayContentMode = config.overlayContentMode || 'auto';
+  state.overlayContext = config.overlayContext || null;
   state.currentPreset = config.currentPreset;
   state.draftSourcePreset = config.draftSourcePreset || null;
 
@@ -119,6 +123,7 @@ async function loadConfig() {
   document.getElementById('overlayLightnessValue').textContent = state.overlayAppearance.lightness;
   document.getElementById('overlayOpacityValue').textContent = `${state.overlayAppearance.opacity}%`;
   updateOverlayControls();
+  updateOverlayContentMode();
 }
 
 function updateOverlayControls() {
@@ -132,6 +137,27 @@ function updateOverlayControls() {
   document.querySelectorAll('#overlayAppearanceControls input').forEach(input => {
     input.disabled = !state.overlayEnabled;
   });
+}
+
+function updateOverlayContentMode() {
+  document.querySelectorAll('[data-overlay-mode]').forEach(button => {
+    const active = button.dataset.overlayMode === state.overlayContentMode;
+    button.classList.toggle('active', active);
+    button.setAttribute('aria-checked', String(active));
+    button.disabled = !state.overlayEnabled;
+  });
+
+  const status = document.getElementById('overlayContextStatus');
+  if (!status) return;
+  const reasonLabels = {
+    'manual': '密码常驻',
+    'clock-only': '仅显示时间',
+    'game-detected': '已检测三角洲',
+    'delta-preset': '三角洲预设',
+    'other-game': '密码已收起'
+  };
+  status.textContent = reasonLabels[state.overlayContext?.reason] || '等待状态';
+  status.classList.toggle('active', Boolean(state.overlayContext?.showPasswords));
 }
 
 function setupTabs() {
@@ -1401,7 +1427,16 @@ function bindEvents() {
     state.overlayEnabled = overlayEnabledToggle.checked;
     await window.electronAPI.setOverlayEnabled(state.overlayEnabled);
     updateOverlayControls();
+    updateOverlayContentMode();
     showToast(state.overlayEnabled ? '悬浮时钟已显示' : '悬浮时钟已隐藏', 'success');
+  });
+
+  document.querySelectorAll('[data-overlay-mode]').forEach(button => {
+    button.addEventListener('click', async () => {
+      state.overlayContentMode = button.dataset.overlayMode;
+      state.overlayContext = await window.electronAPI.setOverlayContentMode(state.overlayContentMode);
+      updateOverlayContentMode();
+    });
   });
 
   const overlayTopmostToggle = document.getElementById('overlayTopmostToggle');
@@ -1438,6 +1473,11 @@ function bindEvents() {
   opacityRange.addEventListener('input', () => {
     document.getElementById('overlayOpacityValue').textContent = `${opacityRange.value}%`;
     updateOverlayAppearance();
+  });
+
+  window.electronAPI.onOverlayContext(context => {
+    state.overlayContext = context;
+    updateOverlayContentMode();
   });
 
   document.getElementById('exportConfigBtn').addEventListener('click', async () => {

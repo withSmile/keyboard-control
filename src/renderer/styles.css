@@ -1420,6 +1420,93 @@ body::after {
   padding: 5px 0 8px;
 }
 
+.overlay-content-module {
+  margin: 9px 0;
+  padding: 12px;
+  border: 1px solid var(--border-accent);
+  border-left: 3px solid var(--accent);
+  background: rgba(249, 115, 22, 0.045);
+}
+
+.overlay-content-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 10px;
+}
+
+.overlay-module-kicker {
+  display: block;
+  margin-bottom: 2px;
+  color: var(--accent);
+  font-size: 9px;
+}
+
+.overlay-content-heading h4 {
+  color: var(--text-primary);
+  font-size: 12px;
+}
+
+.overlay-context-status {
+  padding: 3px 7px;
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+  font-size: 9px;
+}
+
+.overlay-context-status.active {
+  border-color: var(--border-accent);
+  background: var(--accent-dim);
+  color: var(--accent);
+}
+
+.overlay-content-modes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.overlay-content-modes button {
+  display: grid;
+  min-height: 48px;
+  align-content: center;
+  gap: 2px;
+  padding: 7px 9px;
+  border: 1px solid var(--border);
+  background: var(--bg-card);
+  color: var(--text-secondary);
+  text-align: left;
+  cursor: pointer;
+}
+
+.overlay-content-modes button:hover,
+.overlay-content-modes button:focus-visible {
+  border-color: var(--border-light);
+  outline: none;
+}
+
+.overlay-content-modes button.active {
+  border-color: var(--border-accent);
+  background: var(--accent-dim);
+  color: var(--accent);
+}
+
+.overlay-content-modes button:disabled {
+  cursor: not-allowed;
+  opacity: 0.4;
+}
+
+.overlay-content-modes strong {
+  color: inherit;
+  font-size: 11px;
+}
+
+.overlay-content-modes span {
+  color: var(--text-muted);
+  font-size: 9px;
+}
+
 .overlay-position-label {
   color: var(--text-secondary);
   font-size: 11px;

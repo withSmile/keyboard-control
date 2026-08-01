@@ -4,6 +4,8 @@ const dateElement = document.getElementById('clockDate');
 const finishButton = document.getElementById('finishButton');
 const passwordGrid = document.getElementById('passwordGrid');
 const passwordState = document.getElementById('passwordState');
+const passwordPanel = document.querySelector('.password-panel');
+const overlayLabel = document.getElementById('overlayLabel');
 
 const timeFormatter = new Intl.DateTimeFormat('zh-CN', {
   hour: '2-digit',
@@ -62,6 +64,14 @@ window.electronAPI.onOverlayAppearance(appearance => {
   const opacity = Math.max(35, Math.min(95, Number(appearance?.opacity) || 78)) / 100;
   document.documentElement.style.setProperty('--surface-lightness', lightness);
   document.documentElement.style.setProperty('--surface-opacity', opacity);
+});
+
+window.electronAPI.onOverlayContext(context => {
+  const showPasswords = Boolean(context?.showPasswords);
+  clock.classList.toggle('clock-only', !showPasswords);
+  passwordPanel.classList.toggle('clock-only', !showPasswords);
+  overlayLabel.textContent = showPasswords ? '今日密码' : '当前时间';
+  passwordState.textContent = showPasswords ? passwordState.textContent : '通用悬浮';
 });
 
 finishButton.addEventListener('click', () => {

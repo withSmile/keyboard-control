@@ -25,6 +25,7 @@ let globalModeEnabled = false;
 let currentPresetId = null;
 let inputDialogActive = false;
 let passwordRefreshTimer = null;
+let overlayEditMode = false;
 
 const PASSWORD_SOURCES = [
   'https://huodong2.4399.com/gameboxtools/sjzmrmm/api/password.php',
@@ -59,7 +60,8 @@ function loadConfig() {
     overlayEnabled: true,
     overlayAlwaysOnTop: true,
     overlayPosition: null,
-    overlayAppearance: { lightness: 27, opacity: 78 }
+    overlayAppearance: { lightness: 27, opacity: 78 },
+    overlayContentMode: 'auto'
   };
 }
 
@@ -164,6 +166,58 @@ function sendOverlayAppearance() {
   }
 }
 
+function normalizeOverlayContentMode(value) {
+  return ['auto', 'clock', 'delta'].includes(value) ? value : 'auto';
+}
+
+function isDeltaPreset(config) {
+  const presetId = config.currentPreset || config.draftSourcePreset;
+  const preset = getPresetById(presetId, config);
+  if (presetId === 'delta_force') return true;
+  return (preset?.processNames || []).some(name =>
+    ['deltaforceclient-win64-shipping.exe', 'delta_force_launcher.exe'].includes(String(name).toLowerCase())
+  );
+}
+
+function getOverlayContext(config = loadConfig()) {
+  const mode = normalizeOverlayContentMode(config.overlayContentMode);
+  const detectedProcess = processDetector.getCurrentStatus()?.currentProcess || '';
+  const deltaDetected = ['deltaforceclient-win64-shipping.exe', 'delta_force_launcher.exe']
+    .includes(String(detectedProcess).toLowerCase());
+  const deltaSelected = isDeltaPreset(config);
+  const showPasswords = mode === 'delta' || (mode === 'auto' && (deltaDetected || deltaSelected));
+  const reason = mode === 'delta'
+    ? 'manual'
+    : mode === 'clock'
+      ? 'clock-only'
+      : deltaDetected
+        ? 'game-detected'
+        : deltaSelected
+          ? 'delta-preset'
+          : 'other-game';
+  return { mode, showPasswords, reason, detectedProcess };
+}
+
+function resizeOverlayForContext(showPasswords) {
+  if (!overlayWindow || overlayWindow.isDestroyed()) return;
+  const bounds = overlayWindow.getBounds();
+  const targetHeight = (showPasswords ? 140 : 72) + (overlayEditMode ? 32 : 0);
+  if (bounds.height === targetHeight) return;
+  const displayArea = screen.getDisplayMatching(bounds).workArea;
+  const y = Math.min(bounds.y, displayArea.y + displayArea.height - targetHeight);
+  overlayWindow.setBounds({ x: bounds.x, y, width: 390, height: targetHeight }, true);
+}
+
+function sendOverlayContext() {
+  const context = getOverlayContext();
+  if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('overlay-context', context);
+  if (!overlayWindow || overlayWindow.isDestroyed()) return;
+  resizeOverlayForContext(context.showPasswords);
+  overlayWindow.webContents.send('overlay-context', context);
+  if (context.showPasswords) void refreshDailyPasswords();
+  else clearTimeout(passwordRefreshTimer);
+}
+
 async function refreshDailyPasswords() {
   clearTimeout(passwordRefreshTimer);
   const date = getLocalDateKey();
@@ -256,9 +310,11 @@ function applyOverlayTopmost(enabled) {
 
 function setOverlayEditMode(enabled) {
   if (!overlayWindow || overlayWindow.isDestroyed()) return false;
+  overlayEditMode = Boolean(enabled);
   overlayWindow.setIgnoreMouseEvents(!enabled, { forward: true });
   overlayWindow.setFocusable(Boolean(enabled));
   overlayWindow.webContents.send('overlay-edit-mode', Boolean(enabled));
+  resizeOverlayForContext(getOverlayContext().showPasswords);
   if (enabled) {
     overlayWindow.showInactive();
     applyOverlayTopmost(true);
@@ -275,7 +331,8 @@ function createOverlayWindow() {
   if (config.overlayEnabled === false) return null;
 
   const width = 390;
-  const height = 140;
+  const initialContext = getOverlayContext(config);
+  const height = initialContext.showPasswords ? 140 : 72;
   const position = getOverlayPosition(config, width, height);
   overlayWindow = new BrowserWindow({
     ...position,
@@ -305,7 +362,7 @@ function createOverlayWindow() {
   overlayWindow.once('ready-to-show', () => {
     overlayWindow?.showInactive();
     sendOverlayAppearance();
-    void refreshDailyPasswords();
+    sendOverlayContext();
   });
   overlayWindow.on('moved', () => {
     if (!overlayWindow || overlayWindow.isDestroyed()) return;
@@ -440,6 +497,7 @@ function applyPreset(presetId) {
   config.blockedKeys = keys;
   config.blockedCombos = combos;
   saveConfig(config);
+  sendOverlayContext();
 
   return { keys, combos, preset };
 }
@@ -451,6 +509,7 @@ function setupProcessDetector() {
       mainWindow.webContents.send('game-detected', processName);
     }
     await updateHookState();
+    sendOverlayContext();
   });
 
   processDetector.onGameExited(async (processName) => {
@@ -459,6 +518,7 @@ function setupProcessDetector() {
       mainWindow.webContents.send('game-exited', processName);
     }
     await updateHookState();
+    sendOverlayContext();
   });
 }
 
@@ -665,6 +725,8 @@ ipcMain.handle('get-config', () => {
     overlayEnabled: config.overlayEnabled !== false,
     overlayAlwaysOnTop: config.overlayAlwaysOnTop !== false,
     overlayAppearance: normalizeOverlayAppearance(config.overlayAppearance),
+    overlayContentMode: normalizeOverlayContentMode(config.overlayContentMode),
+    overlayContext: getOverlayContext(config),
     hookActive: getHookStatus().active,
     detectorStatus: processDetector.getCurrentStatus()
   };
@@ -1050,6 +1112,14 @@ ipcMain.handle('set-overlay-appearance', (event, appearance) => {
   saveConfig(config);
   sendOverlayAppearance();
   return config.overlayAppearance;
+});
+
+ipcMain.handle('set-overlay-content-mode', (event, mode) => {
+  const config = loadConfig();
+  config.overlayContentMode = normalizeOverlayContentMode(mode);
+  saveConfig(config);
+  sendOverlayContext();
+  return getOverlayContext(config);
 });
 
 ipcMain.handle('finish-overlay-positioning', () => {
