@@ -1,6 +1,8 @@
 using Microsoft.Gaming.XboxGameBar;
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
+using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
 using Windows.Data.Json;
 using Windows.Storage;
@@ -16,12 +18,14 @@ namespace KeyboardControl.GameBarWidget
         private readonly DispatcherTimer stateTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
         private XboxGameBarWidget widget;
         private string lastState = string.Empty;
+        private List<PasswordEntry> currentPasswords = new List<PasswordEntry>();
 
         public WidgetPage()
         {
             InitializeComponent();
             clockTimer.Tick += (sender, args) => UpdateClock();
             stateTimer.Tick += async (sender, args) => await LoadStateAsync();
+            PasswordsPanel.SizeChanged += (sender, args) => UpdatePasswordWidths();
             Loaded += OnLoaded;
             Unloaded += OnUnloaded;
         }
@@ -48,7 +52,9 @@ namespace KeyboardControl.GameBarWidget
 
         private void UpdateClock()
         {
-            ClockText.Text = DateTime.Now.ToString("HH:mm:ss");
+            DateTime now = DateTime.Now;
+            ClockText.Text = now.ToString("HH:mm:ss");
+            DateText.Text = now.ToString("yyyy年MM月dd日 dddd");
         }
 
         private async Task LoadStateAsync()
@@ -75,16 +81,22 @@ namespace KeyboardControl.GameBarWidget
                         string secret = ReadString(entry, "secret");
                         if (!string.IsNullOrWhiteSpace(mapName) && !string.IsNullOrWhiteSpace(secret))
                         {
-                            passwords.Add(new PasswordEntry { MapName = mapName, Secret = secret });
+                            passwords.Add(new PasswordEntry
+                            {
+                                DisplayName = GetShortMapName(mapName),
+                                Secret = secret
+                            });
                         }
                     }
                 }
 
-                PasswordsList.ItemsSource = passwords;
+                currentPasswords = passwords;
+                PasswordsList.ItemsSource = currentPasswords;
+                UpdatePasswordWidths();
                 EmptyText.Visibility = passwords.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-                ConnectionText.Text = dailyPasswords != null && ReadBoolean(dailyPasswords, "stale", false)
-                    ? "离线缓存"
-                    : "已连接";
+                ConnectionText.Text = dailyPasswords == null
+                    ? "正在同步"
+                    : ReadBoolean(dailyPasswords, "stale", false) ? "缓存数据" : "已同步";
                 lastState = json;
             }
             catch (System.IO.FileNotFoundException)
@@ -94,6 +106,40 @@ namespace KeyboardControl.GameBarWidget
             catch
             {
                 ConnectionText.Text = "同步异常";
+            }
+        }
+
+        private void UpdatePasswordWidths()
+        {
+            if (currentPasswords.Count == 0 || PasswordsPanel.ActualWidth <= 0) return;
+
+            const double gap = 5;
+            double itemWidth = Math.Max(
+                52,
+                Math.Floor((PasswordsPanel.ActualWidth - gap * (currentPasswords.Count - 1)) / currentPasswords.Count)
+            );
+
+            for (int index = 0; index < currentPasswords.Count; index++)
+            {
+                currentPasswords[index].ItemWidth = itemWidth;
+                currentPasswords[index].ItemMargin = new Thickness(
+                    0,
+                    0,
+                    index == currentPasswords.Count - 1 ? 0 : gap,
+                    0
+                );
+            }
+        }
+
+        private static string GetShortMapName(string mapName)
+        {
+            switch (mapName)
+            {
+                case "零号大坝": return "大坝";
+                case "长弓溪谷": return "溪谷";
+                case "航天基地": return "航天";
+                case "潮汐监狱": return "监狱";
+                default: return mapName;
             }
         }
 
@@ -118,10 +164,42 @@ namespace KeyboardControl.GameBarWidget
                 : string.Empty;
         }
 
-        private sealed class PasswordEntry
+        private sealed class PasswordEntry : INotifyPropertyChanged
         {
-            public string MapName { get; set; }
+            private double itemWidth = 60;
+            private Thickness itemMargin = new Thickness(0, 0, 5, 0);
+
+            public string DisplayName { get; set; }
             public string Secret { get; set; }
+
+            public double ItemWidth
+            {
+                get => itemWidth;
+                set
+                {
+                    if (Math.Abs(itemWidth - value) < 0.1) return;
+                    itemWidth = value;
+                    OnPropertyChanged();
+                }
+            }
+
+            public Thickness ItemMargin
+            {
+                get => itemMargin;
+                set
+                {
+                    if (itemMargin.Equals(value)) return;
+                    itemMargin = value;
+                    OnPropertyChanged();
+                }
+            }
+
+            public event PropertyChangedEventHandler PropertyChanged;
+
+            private void OnPropertyChanged([CallerMemberName] string propertyName = null)
+            {
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
+            }
         }
     }
 }

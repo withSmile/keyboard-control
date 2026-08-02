@@ -7,7 +7,7 @@
     mc:Ignorable="d">
 
     <Grid Background="Transparent" Padding="4">
-        <Border Background="#E61B221C" BorderBrush="#40FFFFFF" BorderThickness="1" CornerRadius="5" Padding="12,8,10,9">
+        <Border Background="#E61B221C" BorderBrush="#33FFFFFF" BorderThickness="1" CornerRadius="5" Padding="15,10,12,11">
             <Grid>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
@@ -22,24 +22,28 @@
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
                     <Ellipse Width="5" Height="5" Fill="#FFFB7A1B" VerticalAlignment="Center" Margin="0,0,7,0" />
-                    <TextBlock Grid.Column="1" Text="今日密码" Foreground="#FFDCE3DD" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" />
-                    <TextBlock Grid.Column="2" x:Name="ClockText" Text="--:--:--" Foreground="White" FontFamily="Consolas" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center" Margin="8,0,0,0" />
-                    <TextBlock Grid.Column="3" x:Name="ConnectionText" Text="等待主程序" Foreground="#FFC27943" FontSize="10" VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="1" Text="今日密码" Foreground="#FFDCE3DD" FontFamily="Microsoft YaHei" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="2" x:Name="ClockText" Text="--:--:--" Foreground="#FFF5F8F5" FontFamily="Bahnschrift" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center" Margin="8,0,0,0" />
+                    <StackPanel Grid.Column="3" HorizontalAlignment="Right" VerticalAlignment="Center">
+                        <TextBlock x:Name="DateText" Text="----年--月--日 星期-" Foreground="#FFABB6AD" FontFamily="Microsoft YaHei" FontSize="9" HorizontalAlignment="Right" />
+                        <TextBlock x:Name="ConnectionText" Text="等待主程序" Foreground="#FFC27943" FontFamily="Microsoft YaHei" FontSize="9" HorizontalAlignment="Right" Margin="0,2,0,0" />
+                    </StackPanel>
                 </Grid>
 
-                <Grid Grid.Row="1" x:Name="PasswordsPanel" Margin="0,7,0,0">
+                <Grid Grid.Row="1" x:Name="PasswordsPanel" Margin="0,9,0,0">
                     <ItemsControl x:Name="PasswordsList">
                         <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate>
-                                <ItemsWrapGrid Orientation="Horizontal" MaximumRowsOrColumns="1" />
+                                <ItemsStackPanel Orientation="Horizontal" />
                             </ItemsPanelTemplate>
                         </ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
-                                <Border Width="103" Margin="0,0,5,0" Padding="5,4" Background="#0FFFFFFF" BorderBrush="#26FB7A1B" BorderThickness="1,1,1,0" CornerRadius="3">
+                                <Border Width="{Binding ItemWidth}" Margin="{Binding ItemMargin}" Padding="3,5,3,4" Background="#09FFFFFF" BorderBrush="#1CFFFFFF" BorderThickness="1" CornerRadius="3">
                                     <StackPanel HorizontalAlignment="Center">
-                                        <TextBlock Text="{Binding MapName}" Foreground="#FFABB6AD" FontSize="9" TextTrimming="CharacterEllipsis" HorizontalAlignment="Center" />
-                                        <TextBlock Text="{Binding Secret}" Foreground="White" FontFamily="Consolas" FontSize="16" FontWeight="SemiBold" HorizontalAlignment="Center" />
+                                        <Border Height="1" Background="#75FB7A1B" HorizontalAlignment="Stretch" Margin="-3,-5,-3,4" />
+                                        <TextBlock Text="{Binding DisplayName}" Foreground="#FFABB6AD" FontFamily="Microsoft YaHei" FontSize="9" TextTrimming="CharacterEllipsis" HorizontalAlignment="Center" />
+                                        <TextBlock Text="{Binding Secret}" Foreground="#FFF5F8F5" FontFamily="Bahnschrift" FontSize="16" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,2,0,0" />
                                     </StackPanel>
                                 </Border>
                             </DataTemplate>
@@ -49,5 +53,6 @@
                 </Grid>
             </Grid>
         </Border>
+        <Border Width="3" Margin="1" Background="#FFFB7A1B" CornerRadius="4,0,0,4" HorizontalAlignment="Left" />
     </Grid>
 </Page>
