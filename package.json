@@ -5,6 +5,8 @@
   "main": "src/main/main.js",
   "scripts": {
     "build:native": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-native.ps1",
+    "build:gamebar": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-gamebar-widget.ps1 -Configuration Release",
+    "install:gamebar": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-gamebar-widget.ps1 -Configuration Release -Install -OpenGameBar",
     "prestart": "npm run build:native",
     "start": "electron .",
     "prebuild": "npm run build:native",
@@ -47,6 +49,29 @@
       {
         "from": "src/native/KeyboardHookHost.exe",
         "to": "KeyboardHookHost.exe"
+      },
+      {
+        "from": "release-assets/KeyboardControl.GameBarWidget_1.1.0.0_x64.msix",
+        "to": "gamebar-widget/KeyboardControl.GameBarWidget_1.1.0.0_x64.msix"
+      },
+      {
+        "from": "release-assets/KeyboardControl-GameBar.cer",
+        "to": "gamebar-widget/KeyboardControl-GameBar.cer"
+      },
+      {
+        "from": "src/gamebar-widget/AppPackages/KeyboardControl.GameBarWidget_1.1.0.0_x64_Test/Dependencies/x64",
+        "to": "gamebar-widget/Dependencies",
+        "filter": [
+          "*.appx"
+        ]
+      },
+      {
+        "from": "scripts/installer/install-gamebar-widget.ps1",
+        "to": "gamebar-widget/install-gamebar-widget.ps1"
+      },
+      {
+        "from": "scripts/installer/uninstall-gamebar-widget.ps1",
+        "to": "gamebar-widget/uninstall-gamebar-widget.ps1"
       }
     ],
     "win": {
@@ -71,7 +96,8 @@
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
-      "createStartMenuShortcut": true
+      "createStartMenuShortcut": true,
+      "include": "scripts/installer.nsh"
     },
     "portable": {
       "artifactName": "${productName}-${version}-${arch}-portable.${ext}"

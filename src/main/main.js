@@ -73,8 +73,47 @@ function saveConfig(config) {
       fs.mkdirSync(dir, { recursive: true });
     }
     fs.writeFileSync(configPath, JSON.stringify(config, null, 2), 'utf-8');
+    writeGameBarWidgetState(config);
   } catch (e) {
     console.error('保存配置失败:', e);
+  }
+}
+
+function findGameBarWidgetStatePath() {
+  const packagesDir = path.join(process.env.LOCALAPPDATA || '', 'Packages');
+  if (!packagesDir || !fs.existsSync(packagesDir)) return null;
+
+  try {
+    const packageDir = fs.readdirSync(packagesDir, { withFileTypes: true })
+      .find(entry => entry.isDirectory() && entry.name.startsWith('KeyboardControl.GameBarWidget_'));
+    if (!packageDir) return null;
+    return path.join(packagesDir, packageDir.name, 'LocalState', 'widget-state.json');
+  } catch (error) {
+    console.warn('查找 Game Bar Widget 数据目录失败:', error.message);
+    return null;
+  }
+}
+
+function writeGameBarWidgetState(config = loadConfig()) {
+  const statePath = findGameBarWidgetStatePath();
+  if (!statePath) return false;
+
+  try {
+    const state = {
+      version: 1,
+      updatedAt: Date.now(),
+      context: getOverlayContext(config),
+      appearance: normalizeOverlayAppearance(config.overlayAppearance),
+      dailyPasswords: config.dailyPasswords || null
+    };
+    fs.mkdirSync(path.dirname(statePath), { recursive: true });
+    const temporaryPath = `${statePath}.tmp`;
+    fs.writeFileSync(temporaryPath, JSON.stringify(state), 'utf-8');
+    fs.renameSync(temporaryPath, statePath);
+    return true;
+  } catch (error) {
+    console.warn('同步 Game Bar Widget 状态失败:', error.message);
+    return false;
   }
 }
 
@@ -151,6 +190,9 @@ function sendDailyPasswords(data) {
   if (overlayWindow && !overlayWindow.isDestroyed()) {
     overlayWindow.webContents.send('daily-passwords', data);
   }
+  const config = loadConfig();
+  config.dailyPasswords = data;
+  writeGameBarWidgetState(config);
 }
 
 function normalizeOverlayAppearance(value) {
@@ -209,7 +251,9 @@ function resizeOverlayForContext(showPasswords) {
 }
 
 function sendOverlayContext() {
-  const context = getOverlayContext();
+  const config = loadConfig();
+  const context = getOverlayContext(config);
+  writeGameBarWidgetState(config);
   if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('overlay-context', context);
   if (!overlayWindow || overlayWindow.isDestroyed()) return;
   resizeOverlayForContext(context.showPasswords);
@@ -304,8 +348,10 @@ function getOverlayPosition(config, width, height) {
 
 function applyOverlayTopmost(enabled) {
   if (!overlayWindow || overlayWindow.isDestroyed()) return;
-  overlayWindow.setAlwaysOnTop(Boolean(enabled), enabled ? 'screen-saver' : 'normal');
-  overlayWindow.setVisibleOnAllWorkspaces(Boolean(enabled), { visibleOnFullScreen: Boolean(enabled) });
+  const topmost = Boolean(enabled);
+  overlayWindow.setAlwaysOnTop(topmost, topmost ? 'screen-saver' : 'normal', topmost ? 1 : 0);
+  overlayWindow.setVisibleOnAllWorkspaces(topmost, { visibleOnFullScreen: topmost });
+  if (topmost && overlayWindow.isVisible()) overlayWindow.moveTop();
 }
 
 function setOverlayEditMode(enabled) {
@@ -361,6 +407,7 @@ function createOverlayWindow() {
   applyOverlayTopmost(config.overlayAlwaysOnTop !== false);
   overlayWindow.once('ready-to-show', () => {
     overlayWindow?.showInactive();
+    applyOverlayTopmost(config.overlayAlwaysOnTop !== false);
     sendOverlayAppearance();
     sendOverlayContext();
   });
@@ -509,6 +556,7 @@ function setupProcessDetector() {
       mainWindow.webContents.send('game-detected', processName);
     }
     await updateHookState();
+    applyOverlayTopmost(loadConfig().overlayAlwaysOnTop !== false);
     sendOverlayContext();
   });
 
@@ -518,6 +566,7 @@ function setupProcessDetector() {
       mainWindow.webContents.send('game-exited', processName);
     }
     await updateHookState();
+    applyOverlayTopmost(loadConfig().overlayAlwaysOnTop !== false);
     sendOverlayContext();
   });
 }
@@ -588,6 +637,7 @@ app.whenReady().then(async () => {
   });
 
   const config = loadConfig();
+  writeGameBarWidgetState(config);
   createOverlayWindow();
   autoModeEnabled = config.autoMode || false;
   globalModeEnabled = config.globalMode || false;

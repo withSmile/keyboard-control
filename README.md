@@ -65,6 +65,53 @@ A: 拦截系统级键盘事件（尤其是低级别全局钩子）需要较高�
 **Q: 屏蔽规则对桌面有效吗？**
 A: 默认情况下，所有规则是全局生效的。如果您开启了“自动检测”并选择了特定游戏，规则仅在该游戏窗口处于激活状态时生效。
 
+## Xbox Game Bar「今日密码」小组件
+
+### 安装方式
+
+使用安装版 `Sentinel-Assistant-*-setup.exe` 时，安装器会同时安装签名的「今日密码」小组件，无需单独运行 PowerShell。首次安装需要允许一次 Windows 管理员权限和证书信任操作。
+
+portable 免安装版不会自动安装小组件。如需使用，请在管理员 PowerShell 中运行 portable 目录内的：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File ".\resources\gamebar-widget\install-gamebar-widget.ps1" -OpenGameBar
+```
+
+安装日志：`C:\ProgramData\SentinelAssistant\gamebar-widget-install.log`。
+
+### 具体使用方法
+
+1. 启动 Sentinel Assistant，并保持主程序在后台运行。
+2. 在主程序的悬浮窗设置中选择密码内容模式，并开启密码显示。
+3. 按 `Win + G` 打开 Xbox Game Bar。
+4. 点击顶部的「小组件菜单」。该菜单通常没有搜索框。
+5. 在列表中找到「今日密码」，点击打开，并使用星标将其加入常用列表。
+6. 将小组件拖到合适位置，点击 Game Bar 顶部的图钉，使其在关闭 Game Bar 后继续显示。
+7. 主程序会自动同步零号大坝、长弓溪谷和巴克什的今日密码；未获取到数据时会显示等待同步。
+
+如果刚安装后列表中没有显示，请重启 Game Bar：
+
+```powershell
+Get-Process GameBar,GameBarFTServer,GameBarWidgets -ErrorAction SilentlyContinue | Stop-Process -Force
+Start-Process "ms-gamebar:"
+```
+
+### 卸载方式
+
+在 Windows「设置 → 应用 → 已安装的应用」中卸载 Sentinel Assistant，安装器会同步完成以下清理：
+
+- 移除 `KeyboardControl.GameBarWidget` 小组件包；
+- 移除仅供该小组件使用的 `CN=KeyboardControl` 自签名证书；
+- 保留 Windows 自带的 .NET Native、VCLibs 和 Xbox Game Bar，不删除系统共享组件。
+
+卸载日志：`C:\ProgramData\SentinelAssistant\gamebar-widget-uninstall.log`。
+
+如果主程序目录已被手动删除，可在 PowerShell 中手动移除 Widget：
+
+```powershell
+Get-AppxPackage -Name "KeyboardControl.GameBarWidget" | Remove-AppxPackage
+```
+
 ## 参与贡献
 
 如果您发现了 Bug 或者有好的功能建议，欢迎在 [Issue 页面](https://gitee.com/withsmile_1/keyboard-control/issues) 提交反馈。
