@@ -113,9 +113,9 @@ namespace KeyboardControl.GameBarWidget
         {
             if (currentPasswords.Count == 0 || PasswordsPanel.ActualWidth <= 0) return;
 
-            const double gap = 5;
+            const double gap = 4;
             double itemWidth = Math.Max(
-                52,
+                46,
                 Math.Floor((PasswordsPanel.ActualWidth - gap * (currentPasswords.Count - 1)) / currentPasswords.Count)
             );
 
@@ -166,8 +166,8 @@ namespace KeyboardControl.GameBarWidget
 
         private sealed class PasswordEntry : INotifyPropertyChanged
         {
-            private double itemWidth = 60;
-            private Thickness itemMargin = new Thickness(0, 0, 5, 0);
+            private double itemWidth = 54;
+            private Thickness itemMargin = new Thickness(0, 0, 4, 0);
 
             public string DisplayName { get; set; }
             public string Secret { get; set; }

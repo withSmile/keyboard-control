@@ -40,12 +40,12 @@
                 <FavoriteAfterInstall>true</FavoriteAfterInstall>
                 <Window>
                   <Size>
-                    <Height>132</Height>
-                    <Width>360</Width>
-                    <MinHeight>118</MinHeight>
-                    <MinWidth>330</MinWidth>
-                    <MaxHeight>170</MaxHeight>
-                    <MaxWidth>460</MaxWidth>
+                    <Height>112</Height>
+                    <Width>330</Width>
+                    <MinHeight>98</MinHeight>
+                    <MinWidth>300</MinWidth>
+                    <MaxHeight>140</MaxHeight>
+                    <MaxWidth>420</MaxWidth>
                   </Size>
                   <ResizeSupported>
                     <Horizontal>true</Horizontal>
