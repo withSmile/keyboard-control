@@ -1,5 +1,7 @@
 param(
-  [switch]$OpenGameBar
+  [switch]$OpenGameBar,
+  [switch]$CertificateConsentAccepted,
+  [switch]$InstallMachineCertificateOnly
 )
 
 $ErrorActionPreference = 'Stop'
@@ -8,7 +10,7 @@ $resourceDir = $PSScriptRoot
 $certificatePath = Join-Path $resourceDir 'KeyboardControl-GameBar.cer'
 $packagePath = Join-Path $resourceDir 'KeyboardControl.GameBarWidget_1.1.0.0_x64.msix'
 $dependencyDir = Join-Path $resourceDir 'Dependencies'
-$logDir = Join-Path $env:ProgramData 'SentinelAssistant'
+$logDir = Join-Path $env:LOCALAPPDATA 'SentinelAssistant'
 $logPath = Join-Path $logDir 'gamebar-widget-install.log'
 
 function Write-InstallLog {
@@ -26,35 +28,84 @@ function Test-Administrator {
   return $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
 }
 
-function Restart-Elevated {
+function Start-ElevatedMachineCertificateInstall {
   $arguments = @(
     '-NoProfile',
     '-ExecutionPolicy', 'Bypass',
-    '-File', "`"$PSCommandPath`""
+    '-File', "`"$PSCommandPath`"",
+    '-CertificateConsentAccepted',
+    '-InstallMachineCertificateOnly'
   )
-  if ($OpenGameBar) {
-    $arguments += '-OpenGameBar'
-  }
   $process = Start-Process powershell.exe -Verb RunAs -Wait -PassThru -ArgumentList $arguments
-  exit $process.ExitCode
+  if ($process.ExitCode -ne 0) {
+    throw "Machine certificate trust update failed with exit code $($process.ExitCode)."
+  }
+}
+
+function Assert-PackageCertificate {
+  $certificate = New-Object System.Security.Cryptography.X509Certificates.X509Certificate2($certificatePath)
+  $signature = Get-AuthenticodeSignature -FilePath $packagePath
+  if (-not $signature.SignerCertificate) {
+    throw 'Widget package does not contain a readable Authenticode signature.'
+  }
+  if ($signature.Status -in @('HashMismatch', 'NotSigned')) {
+    throw "Widget package signature is invalid: $($signature.Status)."
+  }
+  if ($signature.SignerCertificate.Thumbprint -ne $certificate.Thumbprint) {
+    throw 'Widget package signer does not match the bundled certificate.'
+  }
+  if ($certificate.NotBefore -gt (Get-Date) -or $certificate.NotAfter -le (Get-Date)) {
+    throw 'The bundled Widget signing certificate is not currently valid.'
+  }
+
+  Write-InstallLog "Verified package signer certificate: $($certificate.Thumbprint)."
+  return $certificate
+}
+
+function Test-CertificateTrust {
+  param(
+    [Parameter(Mandatory = $true)][string]$Store,
+    [Parameter(Mandatory = $true)][string]$Thumbprint
+  )
+
+  return [bool](Get-ChildItem $Store -ErrorAction SilentlyContinue |
+    Where-Object Thumbprint -eq $Thumbprint |
+    Select-Object -First 1)
 }
 
 function Ensure-CertificateTrust {
-  $certificate = New-Object System.Security.Cryptography.X509Certificates.X509Certificate2($certificatePath)
-  foreach ($store in @(
-    'Cert:\LocalMachine\Root',
-    'Cert:\LocalMachine\TrustedPeople',
-    'Cert:\CurrentUser\Root',
-    'Cert:\CurrentUser\TrustedPeople'
-  )) {
-    $existing = Get-ChildItem $store -ErrorAction SilentlyContinue |
-      Where-Object Thumbprint -eq $certificate.Thumbprint |
-      Select-Object -First 1
-    if (-not $existing) {
+  param(
+    [Parameter(Mandatory = $true)]
+    [System.Security.Cryptography.X509Certificates.X509Certificate2]$Certificate,
+    [Parameter(Mandatory = $true)]
+    [string[]]$Stores
+  )
+
+  if (-not $CertificateConsentAccepted) {
+    throw 'Certificate trust consent was not provided by the installer.'
+  }
+
+  foreach ($store in $Stores) {
+    if (-not (Test-CertificateTrust -Store $store -Thumbprint $Certificate.Thumbprint)) {
       Import-Certificate -FilePath $certificatePath -CertStoreLocation $store | Out-Null
       Write-InstallLog "Trusted certificate in $store."
     }
   }
+}
+
+function Open-DailyPasswordWidget {
+  param([Parameter(Mandatory = $true)]$InstalledPackage)
+
+  $gameBar = Get-AppxPackage -Name 'Microsoft.XboxGamingOverlay' -ErrorAction SilentlyContinue
+  if (-not $gameBar) {
+    Write-InstallLog 'Xbox Game Bar is not installed; Widget is ready and will appear after Game Bar is installed.'
+    return
+  }
+
+  $widgetId = "$($InstalledPackage.PackageFamilyName)_App_DailyPassword"
+  $activationUri = "ms-gamebar://launch/activate/$widgetId"
+  Write-InstallLog "Opening Widget with Game Bar URI: $activationUri"
+  Start-Process $activationUri
 }
 
 function Ensure-FrameworkDependencies {
@@ -84,9 +135,6 @@ function Ensure-FrameworkDependencies {
 }
 
 try {
-  if (-not (Test-Administrator)) {
-    Restart-Elevated
-  }
   if (-not (Test-Path $certificatePath)) {
     throw "Certificate not found: $certificatePath"
   }
@@ -95,7 +143,33 @@ try {
   }
 
   Write-InstallLog 'Starting Daily Password Game Bar Widget installation.'
-  Ensure-CertificateTrust
+  $certificate = Assert-PackageCertificate
+
+  $machineStores = @('Cert:\LocalMachine\Root', 'Cert:\LocalMachine\TrustedPeople')
+  $userStores = @('Cert:\CurrentUser\Root', 'Cert:\CurrentUser\TrustedPeople')
+  if ($InstallMachineCertificateOnly) {
+    if (-not (Test-Administrator)) {
+      throw 'Machine certificate installation requires administrator rights.'
+    }
+    Ensure-CertificateTrust -Certificate $certificate -Stores $machineStores
+    Write-InstallLog 'Machine certificate trust update completed.'
+    exit 0
+  }
+
+  if (-not $CertificateConsentAccepted) {
+    throw 'Certificate trust consent was not provided by the installer.'
+  }
+
+  $missingMachineTrust = $machineStores |
+    Where-Object { -not (Test-CertificateTrust -Store $_ -Thumbprint $certificate.Thumbprint) }
+  if ($missingMachineTrust) {
+    if (Test-Administrator) {
+      Ensure-CertificateTrust -Certificate $certificate -Stores $machineStores
+    } else {
+      Start-ElevatedMachineCertificateInstall
+    }
+  }
+  Ensure-CertificateTrust -Certificate $certificate -Stores $userStores
   Ensure-FrameworkDependencies
 
   Get-Process GameBar, GameBarFTServer, GameBarWidgets -ErrorAction SilentlyContinue |
@@ -113,12 +187,10 @@ try {
     throw "Installed package status is $($installed.Status)."
   }
 
-  New-Item -Path 'HKCU:\Software\Microsoft\GameBar' -Force | Out-Null
-  New-ItemProperty -Path 'HKCU:\Software\Microsoft\GameBar' -Name EnableDevMode -PropertyType DWord -Value 1 -Force | Out-Null
   Write-InstallLog "Installed successfully: $($installed.PackageFullName), signature $($installed.SignatureKind)."
 
   if ($OpenGameBar) {
-    Start-Process 'ms-gamebar:'
+    Open-DailyPasswordWidget -InstalledPackage $installed
   }
   exit 0
 } catch {
