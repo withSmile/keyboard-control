@@ -13,6 +13,7 @@
     "build": "electron-builder",
     "prebuild:win": "npm run build:native",
     "build:win": "electron-builder --win",
+    "pretest": "npm run build:native",
     "test": "node --test"
   },
   "repository": {
@@ -73,10 +74,18 @@
       {
         "from": "scripts/installer/uninstall-gamebar-widget.ps1",
         "to": "gamebar-widget/uninstall-gamebar-widget.ps1"
+      },
+      {
+        "from": "scripts/installer/install-hook-broker.ps1",
+        "to": "hook-broker/install-hook-broker.ps1"
+      },
+      {
+        "from": "scripts/installer/uninstall-hook-broker.ps1",
+        "to": "hook-broker/uninstall-hook-broker.ps1"
       }
     ],
     "win": {
-      "requestedExecutionLevel": "requireAdministrator",
+      "requestedExecutionLevel": "asInvoker",
       "target": [
         {
           "target": "nsis",

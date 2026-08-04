@@ -10,10 +10,12 @@ const {
   captureKeyInput,
   cancelKeyCapture,
   getHookStatus,
-  onStatusChanged
+  onStatusChanged,
+  checkBrokerAvailable
 } = require('./keyboardHook');
 const processDetector = require('./processDetector');
 const autoStart = require('./autoStart');
+const brokerInstaller = require('./brokerInstaller');
 const { isStartupCommand, shouldShowWindowForSecondInstance } = require('./startup');
 const {
   DEFAULT_CONFIG,
@@ -480,13 +482,7 @@ function createTray() {
 }
 
 async function setAutoStart(enable) {
-  // Remove the legacy Run-key registration. Elevated apps need Task Scheduler
-  // to start reliably at logon without an interactive UAC prompt.
-  app.setLoginItemSettings({
-    openAtLogin: false,
-    path: process.execPath
-  });
-  return enable ? autoStart.enableAutoStart() : autoStart.disableAutoStart();
+  return enable ? autoStart.enableAutoStart(app) : autoStart.disableAutoStart(app);
 }
 
 function getUserPresets(config = loadConfig()) {
@@ -676,6 +672,31 @@ app.whenReady().then(async () => {
     }
   }
 
+  if (process.env.PORTABLE_EXECUTABLE_FILE && !await checkBrokerAvailable()) {
+    const response = await dialog.showMessageBox(mainWindow, {
+      type: 'warning',
+      title: '首次运行设置',
+      message: '需要安装高权限键盘服务',
+      detail: '该服务只负责按键规则和状态，安装到 Program Files 并通过受限命名管道通信。确认后 Windows 会显示一次管理员权限提示；以后启动不再询问。',
+      buttons: ['安装服务', '暂不安装'],
+      defaultId: 0,
+      cancelId: 1,
+      noLink: true
+    });
+    if (response.response === 0) {
+      const result = await brokerInstaller.installBroker();
+      if (!result.success || !await checkBrokerAvailable()) {
+        await dialog.showMessageBox(mainWindow, {
+          type: 'error',
+          title: '安装失败',
+          message: result.error || '高权限键盘服务未能启动',
+          detail: '普通权限程序仍可使用，但无法保证屏蔽管理员权限运行的游戏。',
+          buttons: ['确定']
+        });
+      }
+    }
+  }
+
   updateAutoModeTargets();
 
   if (savedKeys.length > 0) {
@@ -748,7 +769,7 @@ ipcMain.handle('set-input-dialog-active', async (event, active) => {
 
 ipcMain.handle('get-config', async () => {
   const config = loadConfig();
-  const registeredAutoStart = await autoStart.isAutoStartEnabled();
+  const registeredAutoStart = await autoStart.isAutoStartEnabled(app);
   if (config.autoStart !== registeredAutoStart) {
     config.autoStart = registeredAutoStart;
     saveConfig(config);
@@ -1083,7 +1104,7 @@ ipcMain.handle('toggle-auto-start', async (event, enabled) => {
     saveConfig(config);
     return { success: true, autoStart: autoStartEnabled };
   } catch (error) {
-    const autoStartEnabled = await autoStart.isAutoStartEnabled();
+    const autoStartEnabled = await autoStart.isAutoStartEnabled(app);
     config.autoStart = autoStartEnabled;
     saveConfig(config);
     return {
