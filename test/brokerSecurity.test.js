@@ -13,7 +13,14 @@ test('Electron UI runs asInvoker and the elevated Broker is installed securely',
   assert.match(installScript, /\$env:ProgramFiles/);
   assert.match(installScript, /-RunLevel Highest/);
   assert.match(installScript, /-LogonType Interactive/);
+  assert.match(installScript, /-AllowStartIfOnBatteries/);
+  assert.match(installScript, /-DontStopIfGoingOnBatteries/);
+  assert.match(installScript, /State -ne 'Running'/);
   assert.doesNotMatch(installScript, /destinationPath\s*=.*LOCALAPPDATA/i);
-  assert.match(brokerSource, /NamedPipeClientStream/);
-  assert.match(brokerSource, /TokenImpersonationLevel\.Identification/);
+  assert.match(brokerSource, /NamedPipeServerStream/);
+  assert.match(brokerSource, /WindowsIdentity\.GetCurrent\(\)\.User/);
+  assert.match(brokerSource, /PipeAccessRights\.FullControl/);
+  assert.match(brokerSource, /LABEL_SECURITY_INFORMATION/);
+  assert.match(brokerSource, /S:\(ML;;NW;;;ME\)/);
+  assert.match(brokerSource, /SetSecurityInfo/);
 });

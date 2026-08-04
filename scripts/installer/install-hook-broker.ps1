@@ -39,9 +39,10 @@ try {
   Write-InstallLog 'Starting elevated Keyboard Hook Broker installation.'
   Stop-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue
   Start-Sleep -Milliseconds 300
-  Get-Process -Name 'KeyboardHookBroker' -ErrorAction SilentlyContinue |
-    Where-Object { $_.Path -eq $destinationPath } |
-    Stop-Process -Force -ErrorAction SilentlyContinue
+  $brokerProcesses = @(Get-Process -Name 'KeyboardHookBroker' -ErrorAction SilentlyContinue |
+    Where-Object { $_.Path -eq $destinationPath })
+  $brokerProcesses | Stop-Process -Force -ErrorAction SilentlyContinue
+  $brokerProcesses | Wait-Process -Timeout 5 -ErrorAction SilentlyContinue
 
   New-Item -ItemType Directory -Force -Path $installDir | Out-Null
   Copy-Item -LiteralPath $sourcePath -Destination $destinationPath -Force
@@ -54,11 +55,25 @@ try {
   $trigger = New-ScheduledTaskTrigger -AtLogOn -User $userName
   $trigger.Delay = 'PT5S'
   $principal = New-ScheduledTaskPrincipal -UserId $userName -LogonType Interactive -RunLevel Highest
-  $settings = New-ScheduledTaskSettingsSet -ExecutionTimeLimit (New-TimeSpan) -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1)
+  $settings = New-ScheduledTaskSettingsSet `
+    -ExecutionTimeLimit (New-TimeSpan) `
+    -RestartCount 3 `
+    -RestartInterval (New-TimeSpan -Minutes 1) `
+    -AllowStartIfOnBatteries `
+    -DontStopIfGoingOnBatteries `
+    -StartWhenAvailable
   Register-ScheduledTask -TaskName $taskName -Action $action -Trigger $trigger -Principal $principal -Settings $settings -Force | Out-Null
 
   Unregister-ScheduledTask -TaskName $legacyTaskName -Confirm:$false -ErrorAction SilentlyContinue
   Start-ScheduledTask -TaskName $taskName
+  Start-Sleep -Seconds 1
+  if ((Get-ScheduledTask -TaskName $taskName).State -ne 'Running') {
+    Start-ScheduledTask -TaskName $taskName
+    Start-Sleep -Seconds 1
+  }
+  if ((Get-ScheduledTask -TaskName $taskName).State -ne 'Running') {
+    throw 'Broker task did not remain running after installation.'
+  }
 
   Write-InstallLog "Installed Broker task for $userName at $destinationPath."
   exit 0

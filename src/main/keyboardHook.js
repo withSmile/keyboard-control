@@ -8,9 +8,8 @@ const RECONNECT_DELAY_MS = 1000;
 
 let blockedKeys = new Set();
 let blockedCombos = [];
-let pipeServer = null;
-let serverPromise = null;
 let socket = null;
+let connectPromise = null;
 let reconnectTimer = null;
 let inputBuffer = '';
 let desiredActive = false;
@@ -19,7 +18,6 @@ let brokerPid = null;
 let lastHookError = null;
 let captureRequest = null;
 const pendingCommands = [];
-const brokerWaiters = new Set();
 const statusListeners = new Set();
 
 function emitStatus() {
@@ -133,56 +131,51 @@ function attachSocket(client) {
   client.on('error', () => {});
 }
 
-function resolveBrokerWaiters(client) {
-  for (const waiter of brokerWaiters) {
-    clearTimeout(waiter.timeout);
-    waiter.resolve(client);
-  }
-  brokerWaiters.clear();
-}
-
-function ensurePipeServer() {
-  if (pipeServer?.listening) return Promise.resolve(pipeServer);
-  if (serverPromise) return serverPromise;
-
-  serverPromise = new Promise((resolve, reject) => {
-    const server = net.createServer(client => {
-      if (socket?.writable) {
-        client.destroy();
-        return;
-      }
-      socket = client;
-      inputBuffer = '';
-      attachSocket(client);
-      resolveBrokerWaiters(client);
-    });
-    server.once('error', error => {
-      serverPromise = null;
-      lastHookError = `无法创建键盘服务管道: ${error.message}`;
-      reject(error);
-    });
-    server.listen(PIPE_PATH, () => {
-      pipeServer = server;
-      serverPromise = null;
-      resolve(server);
-    });
-  });
-  return serverPromise;
-}
-
 async function connectBroker() {
-  await ensurePipeServer();
   if (socket?.writable) return socket;
-  return new Promise((resolve, reject) => {
-    const waiter = {
-      resolve,
-      timeout: setTimeout(() => {
-        brokerWaiters.delete(waiter);
-        reject(new Error('高权限键盘服务未安装或尚未启动'));
-      }, CONNECT_TIMEOUT_MS)
+  if (connectPromise) return connectPromise;
+
+  connectPromise = new Promise((resolve, reject) => {
+    let settled = false;
+    let client = null;
+    let retryTimer = null;
+    let lastError = null;
+    const timeout = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(retryTimer);
+      client?.destroy();
+      reject(new Error(lastError?.code === 'ENOENT'
+        ? '高权限键盘服务未安装或尚未启动'
+        : `高权限键盘服务连接超时${lastError ? `: ${lastError.message}` : ''}`));
+    }, CONNECT_TIMEOUT_MS);
+
+    const attempt = () => {
+      if (settled) return;
+      client = net.createConnection(PIPE_PATH);
+      client.once('connect', () => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timeout);
+        clearTimeout(retryTimer);
+        socket = client;
+        inputBuffer = '';
+        attachSocket(client);
+        resolve(client);
+      });
+      client.once('error', error => {
+        if (settled) return;
+        lastError = error;
+        client.destroy();
+        retryTimer = setTimeout(attempt, RECONNECT_DELAY_MS / 10);
+      });
     };
-    brokerWaiters.add(waiter);
+
+    attempt();
+  }).finally(() => {
+    connectPromise = null;
   });
+  return connectPromise;
 }
 
 function sendCommand(command) {
@@ -250,12 +243,9 @@ async function uninstallHook() {
 }
 
 async function closePipeTransport() {
-  if (socket) socket.destroy();
-  if (pipeServer) {
-    const server = pipeServer;
-    pipeServer = null;
-    await new Promise(resolve => server.close(resolve));
-  }
+  const client = socket;
+  socket = null;
+  if (client) client.destroy();
 }
 
 async function checkBrokerAvailable() {

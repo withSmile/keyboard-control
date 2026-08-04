@@ -3,7 +3,6 @@ const assert = require('node:assert/strict');
 const { spawn } = require('node:child_process');
 const net = require('node:net');
 const path = require('node:path');
-const { once } = require('node:events');
 
 const isWindows = process.platform === 'win32';
 
@@ -33,29 +32,39 @@ function createLineClient(socket) {
   };
 }
 
+async function connectWithRetry(pipePath, timeoutMs = 3000) {
+  const deadline = Date.now() + timeoutMs;
+  while (true) {
+    try {
+      return await new Promise((resolve, reject) => {
+        const socket = net.createConnection(pipePath);
+        socket.once('connect', () => resolve(socket));
+        socket.once('error', reject);
+      });
+    } catch (error) {
+      if (Date.now() >= deadline) throw error;
+      await new Promise(resolve => setTimeout(resolve, 50));
+    }
+  }
+}
+
 test('Broker accepts constrained commands and disables on disconnect', { skip: !isWindows }, async t => {
   const suffix = `${process.pid}.${Date.now()}`;
   const pipeName = `SentinelAssistant.KeyboardHook.${suffix}`;
   const pipePath = `\\\\.\\pipe\\${pipeName}`;
   const executable = path.join(__dirname, '..', 'src', 'native', 'KeyboardHookHost.exe');
-  const server = net.createServer();
-  server.listen(pipePath);
-  await once(server, 'listening');
-  t.after(() => server.close());
-  const firstConnection = once(server, 'connection');
   const broker = spawn(executable, ['--server', pipeName], { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
   t.after(() => broker.kill());
 
-  const [firstSocket] = await firstConnection;
+  const firstSocket = await connectWithRetry(pipePath);
   const first = createLineClient(firstSocket);
   assert.match(await first.nextLine(), /^HELLO\t\d+$/);
   assert.equal(await first.command('SET\t91,92\t1:65'), 'OK\tSET');
   assert.equal(await first.command('ENABLE'), 'OK\tENABLE');
   assert.match(await first.command('STATUS'), /^STATUS\t1\t\d+$/);
   assert.equal(await first.command('SET\t999\t-'), 'ERROR\tinvalid-rules');
-  const secondConnection = once(server, 'connection');
   firstSocket.destroy();
-  const [secondSocket] = await secondConnection;
+  const secondSocket = await connectWithRetry(pipePath);
   t.after(() => secondSocket.destroy());
   const second = createLineClient(secondSocket);
   assert.match(await second.nextLine(), /^HELLO\t\d+$/);

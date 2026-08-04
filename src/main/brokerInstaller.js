@@ -1,6 +1,7 @@
 const { spawn } = require('child_process');
 const path = require('path');
 const fs = require('fs');
+const BROKER_TASK_NAME = 'SentinelAssistant_HookBroker';
 
 function getBrokerInstallerPath(resourcesPath = process.resourcesPath) {
   return path.join(resourcesPath, 'hook-broker', 'install-hook-broker.ps1');
@@ -28,4 +29,21 @@ function installBroker(resourcesPath) {
   });
 }
 
-module.exports = { getBrokerInstallerPath, installBroker };
+function getBrokerTaskArgs() {
+  return ['/Run', '/TN', BROKER_TASK_NAME];
+}
+
+function startBrokerTask() {
+  if (process.platform !== 'win32') return Promise.resolve(false);
+  return new Promise(resolve => {
+    const child = spawn('schtasks.exe', getBrokerTaskArgs(), {
+      windowsHide: true,
+      stdio: 'ignore',
+      shell: false
+    });
+    child.once('error', () => resolve(false));
+    child.once('exit', code => resolve(code === 0));
+  });
+}
+
+module.exports = { getBrokerInstallerPath, getBrokerTaskArgs, installBroker, startBrokerTask };

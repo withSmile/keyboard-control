@@ -1,9 +1,11 @@
 using System;
+using System.ComponentModel;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.IO.Pipes;
 using System.Runtime.InteropServices;
+using System.Security.AccessControl;
 using System.Security.Principal;
 using System.Text.RegularExpressions;
 using System.Threading;
@@ -33,6 +35,9 @@ namespace KeyboardHookHost
         private const int MOD_ALT = 2;
         private const int MOD_SHIFT = 4;
         private const int MOD_WIN = 8;
+        private const int SDDL_REVISION_1 = 1;
+        private const int SE_KERNEL_OBJECT = 6;
+        private const uint LABEL_SECURITY_INFORMATION = 0x00000010;
         private const string DefaultPipeName = "SentinelAssistant.KeyboardHook";
 
         private static readonly object StateLock = new object();
@@ -85,6 +90,35 @@ namespace KeyboardHookHost
 
         [DllImport("user32.dll")]
         private static extern void keybd_event(byte virtualKey, byte scanCode, uint flags, UIntPtr extraInfo);
+
+        [DllImport("advapi32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool ConvertStringSecurityDescriptorToSecurityDescriptor(
+            string stringSecurityDescriptor,
+            int stringSDRevision,
+            out IntPtr securityDescriptor,
+            IntPtr securityDescriptorSize);
+
+        [DllImport("advapi32.dll", SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool GetSecurityDescriptorSacl(
+            IntPtr securityDescriptor,
+            [MarshalAs(UnmanagedType.Bool)] out bool saclPresent,
+            out IntPtr sacl,
+            [MarshalAs(UnmanagedType.Bool)] out bool saclDefaulted);
+
+        [DllImport("advapi32.dll", SetLastError = true)]
+        private static extern uint SetSecurityInfo(
+            IntPtr handle,
+            int objectType,
+            uint securityInfo,
+            IntPtr owner,
+            IntPtr group,
+            IntPtr dacl,
+            IntPtr sacl);
+
+        [DllImport("kernel32.dll")]
+        private static extern IntPtr LocalFree(IntPtr memory);
 
         private static int Main(string[] args)
         {
@@ -151,12 +185,22 @@ namespace KeyboardHookHost
 
         private static int RunBroker()
         {
+            LogBrokerMessage("Broker starting as " + WindowsIdentity.GetCurrent().Name + ".");
             bool createdNew;
             using (Mutex mutex = new Mutex(true, "Local\\" + pipeName, out createdNew))
             {
-                if (!createdNew) return 0;
-                if (!InstallKeyboardHook()) return 2;
-                Thread pipeThread = new Thread(RunPipeClient);
+                if (!createdNew)
+                {
+                    LogBrokerMessage("Another Broker instance owns the session mutex.");
+                    return 0;
+                }
+                if (!InstallKeyboardHook())
+                {
+                    LogBrokerMessage("Keyboard hook installation failed with error " + Marshal.GetLastWin32Error() + ".");
+                    return 2;
+                }
+                LogBrokerMessage("Keyboard hook installed; starting pipe server.");
+                Thread pipeThread = new Thread(RunPipeServer);
                 pipeThread.IsBackground = true;
                 pipeThread.Start();
                 Console.WriteLine("READY " + Process.GetCurrentProcess().Id);
@@ -181,17 +225,71 @@ namespace KeyboardHookHost
             hookHandle = IntPtr.Zero;
         }
 
-        private static void RunPipeClient()
+        private static PipeSecurity CreatePipeSecurity()
+        {
+            SecurityIdentifier userSid = WindowsIdentity.GetCurrent().User;
+            PipeSecurity security = new PipeSecurity();
+            security.SetAccessRuleProtection(true, false);
+            security.AddAccessRule(new PipeAccessRule(
+                userSid,
+                PipeAccessRights.FullControl,
+                AccessControlType.Allow));
+            return security;
+        }
+
+        private static void SetMediumIntegrityLabel(NamedPipeServerStream pipe)
+        {
+            IntPtr descriptor = IntPtr.Zero;
+            try
+            {
+                if (!ConvertStringSecurityDescriptorToSecurityDescriptor(
+                    "S:(ML;;NW;;;ME)", SDDL_REVISION_1, out descriptor, IntPtr.Zero))
+                    throw new Win32Exception(Marshal.GetLastWin32Error());
+
+                bool present;
+                bool defaulted;
+                IntPtr sacl;
+                if (!GetSecurityDescriptorSacl(descriptor, out present, out sacl, out defaulted) || !present)
+                    throw new Win32Exception(Marshal.GetLastWin32Error());
+
+                uint result = SetSecurityInfo(
+                    pipe.SafePipeHandle.DangerousGetHandle(),
+                    SE_KERNEL_OBJECT,
+                    LABEL_SECURITY_INFORMATION,
+                    IntPtr.Zero,
+                    IntPtr.Zero,
+                    IntPtr.Zero,
+                    sacl);
+                if (result != 0) throw new Win32Exception(unchecked((int)result));
+            }
+            finally
+            {
+                if (descriptor != IntPtr.Zero) LocalFree(descriptor);
+            }
+        }
+
+        private static void RunPipeServer()
         {
             while (true)
             {
                 try
                 {
-                    using (NamedPipeClientStream pipe = new NamedPipeClientStream(
-                        ".", pipeName, PipeDirection.InOut, PipeOptions.WriteThrough,
-                        TokenImpersonationLevel.Identification))
+                    using (NamedPipeServerStream pipe = new NamedPipeServerStream(
+                        pipeName,
+                        PipeDirection.InOut,
+                        1,
+                        PipeTransmissionMode.Byte,
+                        PipeOptions.WriteThrough,
+                        4096,
+                        4096,
+                        CreatePipeSecurity(),
+                        HandleInheritability.None,
+                        PipeAccessRights.TakeOwnership))
                     {
-                        pipe.Connect(1000);
+                        LogBrokerMessage("Named pipe created; applying medium integrity label.");
+                        SetMediumIntegrityLabel(pipe);
+                        LogBrokerMessage("Named pipe is ready for the standard-user client.");
+                        pipe.WaitForConnection();
                         using (StreamReader reader = new StreamReader(pipe))
                         using (StreamWriter writer = new StreamWriter(pipe) { AutoFlush = true })
                         {
@@ -206,7 +304,6 @@ namespace KeyboardHookHost
                         }
                     }
                 }
-                catch (TimeoutException) { }
                 catch (IOException) { }
                 catch (Exception error)
                 {

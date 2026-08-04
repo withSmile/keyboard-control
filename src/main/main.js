@@ -672,6 +672,8 @@ app.whenReady().then(async () => {
     }
   }
 
+  await brokerInstaller.startBrokerTask();
+
   if (process.env.PORTABLE_EXECUTABLE_FILE && !await checkBrokerAvailable()) {
     const response = await dialog.showMessageBox(mainWindow, {
       type: 'warning',
