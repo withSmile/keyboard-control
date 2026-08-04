@@ -314,7 +314,7 @@ function createWindow() {
       nodeIntegration: false
     },
     icon: path.join(__dirname, '../../assets/delta-force-icon.jpg'),
-    title: '哨兵助手'
+    title: '哨兵'
   });
 
   mainWindow.setMenuBarVisibility(false);
@@ -466,7 +466,7 @@ function createTray() {
     }
   ]);
 
-  tray.setToolTip('哨兵助手');
+  tray.setToolTip('哨兵');
   tray.setContextMenu(contextMenu);
 
   tray.on('click', () => {
@@ -822,7 +822,7 @@ ipcMain.handle('export-config', async () => {
 
     const result = await dialog.showSaveDialog(mainWindow, {
       title: '导出配置',
-      defaultPath: `哨兵助手配置_${new Date().toISOString().slice(0, 10)}.json`,
+      defaultPath: `哨兵配置_${new Date().toISOString().slice(0, 10)}.json`,
       filters: [{ name: 'JSON 配置文件', extensions: ['json'] }]
     });
 
