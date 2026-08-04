@@ -13,6 +13,7 @@ const {
   onStatusChanged
 } = require('./keyboardHook');
 const processDetector = require('./processDetector');
+const autoStart = require('./autoStart');
 const { GAME_PRESETS, getAllPresets, getPreset } = require('../shared/gamePresets');
 const { getAllKeys, CATEGORIES, getKeyName } = require('../shared/keyCodes');
 const { getTklLayout, getNumpadLayout, getLayoutPresets } = require('../shared/keyboardLayout');
@@ -26,6 +27,19 @@ let currentPresetId = null;
 let inputDialogActive = false;
 let passwordRefreshTimer = null;
 let overlayEditMode = false;
+const isStartupLaunch = process.argv.includes('--startup');
+const hasSingleInstanceLock = app.requestSingleInstanceLock();
+
+if (!hasSingleInstanceLock) {
+  app.quit();
+} else {
+  app.on('second-instance', () => {
+    if (!mainWindow || mainWindow.isDestroyed()) return;
+    if (mainWindow.isMinimized()) mainWindow.restore();
+    mainWindow.show();
+    mainWindow.focus();
+  });
+}
 
 const PASSWORD_SOURCES = [
   'https://huodong2.4399.com/gameboxtools/sjzmrmm/api/password.php',
@@ -295,6 +309,7 @@ function createWindow() {
     resizable: true,
     minWidth: windowWidth,
     minHeight: 560,
+    show: !isStartupLaunch,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
@@ -468,11 +483,14 @@ function createTray() {
   });
 }
 
-function setAutoStart(enable) {
+async function setAutoStart(enable) {
+  // Remove the legacy Run-key registration. Elevated apps need Task Scheduler
+  // to start reliably at logon without an interactive UAC prompt.
   app.setLoginItemSettings({
-    openAtLogin: enable,
+    openAtLogin: false,
     path: process.execPath
   });
+  return enable ? autoStart.enableAutoStart() : autoStart.disableAutoStart();
 }
 
 function getUserPresets(config = loadConfig()) {
@@ -628,6 +646,7 @@ async function updateHookState() {
 }
 
 app.whenReady().then(async () => {
+  if (!hasSingleInstanceLock) return;
   createWindow();
   setupProcessDetector();
   onStatusChanged(status => {
@@ -688,7 +707,13 @@ app.whenReady().then(async () => {
   const savedCombos = config.blockedCombos || [];
 
   if (config.autoStart) {
-    setAutoStart(true);
+    try {
+      await setAutoStart(true);
+    } catch (error) {
+      config.autoStart = false;
+      saveConfig(config);
+      console.error('恢复开机自启失败:', error);
+    }
   }
 
   updateAutoModeTargets();
@@ -761,13 +786,18 @@ ipcMain.handle('set-input-dialog-active', async (event, active) => {
   return { success: true, hookActive: getHookStatus().active };
 });
 
-ipcMain.handle('get-config', () => {
+ipcMain.handle('get-config', async () => {
   const config = loadConfig();
+  const registeredAutoStart = await autoStart.isAutoStartEnabled();
+  if (config.autoStart !== registeredAutoStart) {
+    config.autoStart = registeredAutoStart;
+    saveConfig(config);
+  }
   return {
     blockedKeys: config.blockedKeys || [],
     blockedCombos: config.blockedCombos || [],
     autoMode: config.autoMode || false,
-    autoStart: config.autoStart || false,
+    autoStart: registeredAutoStart,
     globalMode: config.globalMode || false,
     currentPreset: config.currentPreset || null,
     draftSourcePreset: config.draftSourcePreset || null,
@@ -1097,12 +1127,23 @@ ipcMain.handle('toggle-global-mode', async (event, enabled) => {
   };
 });
 
-ipcMain.handle('toggle-auto-start', (event, enabled) => {
+ipcMain.handle('toggle-auto-start', async (event, enabled) => {
   const config = loadConfig();
-  config.autoStart = enabled;
-  saveConfig(config);
-  setAutoStart(enabled);
-  return { success: true, autoStart: enabled };
+  try {
+    const autoStartEnabled = await setAutoStart(Boolean(enabled));
+    config.autoStart = autoStartEnabled;
+    saveConfig(config);
+    return { success: true, autoStart: autoStartEnabled };
+  } catch (error) {
+    const autoStartEnabled = await autoStart.isAutoStartEnabled();
+    config.autoStart = autoStartEnabled;
+    saveConfig(config);
+    return {
+      success: false,
+      autoStart: autoStartEnabled,
+      error: error.details || error.message || '开机自启设置失败'
+    };
+  }
 });
 
 ipcMain.handle('set-overlay-enabled', (event, enabled) => {

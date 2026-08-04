@@ -1413,12 +1413,23 @@ function bindEvents() {
   const autoStartToggle = document.getElementById('autoStartToggle');
   autoStartToggle.addEventListener('change', async () => {
     const enabled = autoStartToggle.checked;
-    await window.electronAPI.toggleAutoStart(enabled);
-    state.autoStart = enabled;
-    if (enabled) {
-      showToast('已设置开机自启', 'success');
-    } else {
-      showToast('已取消开机自启');
+    autoStartToggle.disabled = true;
+    try {
+      const result = await window.electronAPI.toggleAutoStart(enabled);
+      state.autoStart = Boolean(result.autoStart);
+      autoStartToggle.checked = state.autoStart;
+      if (!result.success) {
+        showToast(result.error || '开机自启设置失败', 'error');
+      } else if (state.autoStart) {
+        showToast('已设置开机自启', 'success');
+      } else {
+        showToast('已取消开机自启');
+      }
+    } catch (error) {
+      autoStartToggle.checked = state.autoStart;
+      showToast(error.message || '开机自启设置失败', 'error');
+    } finally {
+      autoStartToggle.disabled = false;
     }
   });
 
