@@ -14,6 +14,16 @@ const {
 } = require('./keyboardHook');
 const processDetector = require('./processDetector');
 const autoStart = require('./autoStart');
+const { isStartupCommand, shouldShowWindowForSecondInstance } = require('./startup');
+const {
+  DEFAULT_CONFIG,
+  cleanPresetText,
+  cleanProcessNames,
+  normalizeBlockedKeys,
+  normalizeBlockedCombos,
+  normalizeConfig,
+  normalizeImportedConfig
+} = require('./configValidation');
 const { GAME_PRESETS, getAllPresets, getPreset } = require('../shared/gamePresets');
 const { getAllKeys, CATEGORIES, getKeyName } = require('../shared/keyCodes');
 const { getTklLayout, getNumpadLayout, getLayoutPresets } = require('../shared/keyboardLayout');
@@ -27,13 +37,14 @@ let currentPresetId = null;
 let inputDialogActive = false;
 let passwordRefreshTimer = null;
 let overlayEditMode = false;
-const isStartupLaunch = process.argv.includes('--startup');
+const isStartupLaunch = isStartupCommand(process.argv);
 const hasSingleInstanceLock = app.requestSingleInstanceLock();
 
 if (!hasSingleInstanceLock) {
   app.quit();
 } else {
-  app.on('second-instance', () => {
+  app.on('second-instance', (event, commandLine) => {
+    if (!shouldShowWindowForSecondInstance(commandLine)) return;
     if (!mainWindow || mainWindow.isDestroyed()) return;
     if (mainWindow.isMinimized()) mainWindow.restore();
     mainWindow.show();
@@ -56,27 +67,12 @@ function loadConfig() {
   try {
     const configPath = getConfigPath();
     if (fs.existsSync(configPath)) {
-      return JSON.parse(fs.readFileSync(configPath, 'utf-8'));
+      return normalizeConfig(JSON.parse(fs.readFileSync(configPath, 'utf-8')));
     }
   } catch (e) {
     console.error('加载配置失败:', e);
   }
-  return {
-    blockedKeys: [0x5B, 0x5C],
-    blockedCombos: [],
-    autoMode: false,
-    autoStart: false,
-    globalMode: false,
-    currentPreset: 'win_only',
-    draftSourcePreset: null,
-    userPresets: [],
-    minimizeToTray: true,
-    overlayEnabled: true,
-    overlayAlwaysOnTop: true,
-    overlayPosition: null,
-    overlayAppearance: { lightness: 27, opacity: 78 },
-    overlayContentMode: 'auto'
-  };
+  return normalizeConfig(DEFAULT_CONFIG);
 }
 
 function saveConfig(config) {
@@ -510,42 +506,6 @@ function getPresetById(presetId, config = loadConfig()) {
   return getPreset(presetId) || getUserPresets(config).find(preset => preset.id === presetId) || null;
 }
 
-function cleanPresetText(value, maxLength) {
-  return String(value || '').trim().slice(0, maxLength);
-}
-
-function cleanProcessNames(value) {
-  const entries = Array.isArray(value) ? value : String(value || '').split(/[,，;；\n]+/);
-  return [...new Set(entries
-    .map(item => path.win32.basename(String(item).trim()).slice(0, 80))
-    .filter(Boolean)
-  )].slice(0, 10);
-}
-
-function normalizeBlockedCombos(value) {
-  const seen = new Set();
-  const combos = [];
-  for (const item of Array.isArray(value) ? value : []) {
-    const key = Number(item?.key);
-    const modifiers = {
-      ctrl: Boolean(item?.modifiers?.ctrl),
-      alt: Boolean(item?.modifiers?.alt),
-      shift: Boolean(item?.modifiers?.shift),
-      win: Boolean(item?.modifiers?.win)
-    };
-    if (!Number.isInteger(key) || key < 1 || key > 255 || !Object.values(modifiers).some(Boolean)) continue;
-    const signature = `${modifiers.ctrl}:${modifiers.alt}:${modifiers.shift}:${modifiers.win}:${key}`;
-    if (seen.has(signature)) continue;
-    seen.add(signature);
-    const parts = Object.entries(modifiers).filter(([, enabled]) => enabled).map(([name]) =>
-      name === 'win' ? 'Win' : name[0].toUpperCase() + name.slice(1)
-    );
-    parts.push(getKeyName(key));
-    combos.push({ modifiers, key, name: parts.join(' + ') });
-  }
-  return combos;
-}
-
 function applyPreset(presetId) {
   const config = loadConfig();
   const preset = getPresetById(presetId, config);
@@ -866,40 +826,25 @@ ipcMain.handle('import-config', async () => {
 
     const filePath = result.filePaths[0];
     const raw = fs.readFileSync(filePath, 'utf-8');
-    const data = JSON.parse(raw);
-
-    if (!data || typeof data !== 'object') {
-      return { success: false, error: '配置文件格式无效' };
-    }
+    const data = normalizeImportedConfig(JSON.parse(raw));
 
     const config = loadConfig();
     let imported = 0;
 
-    if (Array.isArray(data.blockedKeys)) {
+    if (data.blockedKeys) {
       config.blockedKeys = data.blockedKeys;
       imported++;
     }
-    if (Array.isArray(data.blockedCombos)) {
+    if (data.blockedCombos) {
       config.blockedCombos = data.blockedCombos;
       imported++;
     }
-    if (Array.isArray(data.userPresets)) {
-      config.userPresets = data.userPresets.map(p => ({
-        id: p.id || `user_${crypto.randomUUID()}`,
-        name: p.name || '未命名预设',
-        description: p.description || '',
-        icon: p.icon || '🎮',
-        isUser: true,
-        processNames: p.processNames || [],
-        blockedKeys: p.blockedKeys || [],
-        blockedCombos: p.blockedCombos || []
-      }));
+    if (data.userPresets) {
+      config.userPresets = data.userPresets;
       imported++;
     }
-    if (data.settings && typeof data.settings === 'object') {
-      if (typeof data.settings.minimizeToTray === 'boolean') {
-        config.minimizeToTray = data.settings.minimizeToTray;
-      }
+    if (typeof data.minimizeToTray === 'boolean') {
+      config.minimizeToTray = data.minimizeToTray;
       imported++;
     }
 
@@ -1036,17 +981,18 @@ ipcMain.handle('apply-preset', async (event, presetId) => {
 
 ipcMain.handle('set-blocked-keys', async (event, keys, draftSourcePreset) => {
   const config = loadConfig();
-  config.blockedKeys = keys;
+  const normalizedKeys = normalizeBlockedKeys(keys);
+  config.blockedKeys = normalizedKeys;
   config.currentPreset = null;
   config.draftSourcePreset = getPresetById(draftSourcePreset, config) ? draftSourcePreset : null;
   saveConfig(config);
-  setBlockedKeys(keys);
+  setBlockedKeys(normalizedKeys);
   currentPresetId = null;
   updateAutoModeTargets();
 
   await updateHookState();
 
-  return { success: true, hookActive: getHookStatus().active };
+  return { success: true, keys: normalizedKeys, hookActive: getHookStatus().active };
 });
 
 ipcMain.handle('set-blocked-combos', async (event, combos, draftSourcePreset) => {
@@ -1066,6 +1012,7 @@ ipcMain.handle('set-blocked-combos', async (event, combos, draftSourcePreset) =>
 });
 
 ipcMain.handle('toggle-auto-mode', async (event, enabled) => {
+  enabled = Boolean(enabled);
   const config = loadConfig();
   config.autoMode = enabled;
   autoModeEnabled = enabled;
@@ -1095,6 +1042,7 @@ ipcMain.handle('toggle-auto-mode', async (event, enabled) => {
 });
 
 ipcMain.handle('toggle-global-mode', async (event, enabled) => {
+  enabled = Boolean(enabled);
   const config = loadConfig();
   config.globalMode = enabled;
   globalModeEnabled = enabled;

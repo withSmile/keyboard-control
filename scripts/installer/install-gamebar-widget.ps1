@@ -93,6 +93,22 @@ function Ensure-CertificateTrust {
   }
 }
 
+function Remove-LegacyRootTrust {
+  param(
+    [Parameter(Mandatory = $true)][string]$Thumbprint,
+    [Parameter(Mandatory = $true)][string[]]$Stores
+  )
+
+  foreach ($store in $Stores) {
+    $legacyCertificates = Get-ChildItem $store -ErrorAction SilentlyContinue |
+      Where-Object Thumbprint -eq $Thumbprint
+    if ($legacyCertificates) {
+      $legacyCertificates | Remove-Item -Force
+      Write-InstallLog "Removed legacy root trust from $store."
+    }
+  }
+}
+
 function Open-DailyPasswordWidget {
   param([Parameter(Mandatory = $true)]$InstalledPackage)
 
@@ -145,13 +161,16 @@ try {
   Write-InstallLog 'Starting Daily Password Game Bar Widget installation.'
   $certificate = Assert-PackageCertificate
 
-  $machineStores = @('Cert:\LocalMachine\Root', 'Cert:\LocalMachine\TrustedPeople')
-  $userStores = @('Cert:\CurrentUser\Root', 'Cert:\CurrentUser\TrustedPeople')
+  # A leaf code-signing certificate belongs in TrustedPeople. Trusting it as a
+  # root CA would grant broader certificate-authority trust than this test build needs.
+  $machineStores = @('Cert:\LocalMachine\TrustedPeople')
+  $userStores = @('Cert:\CurrentUser\TrustedPeople')
   if ($InstallMachineCertificateOnly) {
     if (-not (Test-Administrator)) {
       throw 'Machine certificate installation requires administrator rights.'
     }
     Ensure-CertificateTrust -Certificate $certificate -Stores $machineStores
+    Remove-LegacyRootTrust -Thumbprint $certificate.Thumbprint -Stores @('Cert:\LocalMachine\Root')
     Write-InstallLog 'Machine certificate trust update completed.'
     exit 0
   }
@@ -170,6 +189,10 @@ try {
     }
   }
   Ensure-CertificateTrust -Certificate $certificate -Stores $userStores
+  Remove-LegacyRootTrust -Thumbprint $certificate.Thumbprint -Stores @('Cert:\CurrentUser\Root')
+  if (Test-Administrator) {
+    Remove-LegacyRootTrust -Thumbprint $certificate.Thumbprint -Stores @('Cert:\LocalMachine\Root')
+  }
   Ensure-FrameworkDependencies
 
   Get-Process GameBar, GameBarFTServer, GameBarWidgets -ErrorAction SilentlyContinue |

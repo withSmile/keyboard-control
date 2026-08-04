@@ -61,7 +61,7 @@ function Get-OrCreateSigningCertificate {
   New-Item -ItemType Directory -Force -Path $releaseDir | Out-Null
   Export-Certificate -Cert $certificate -FilePath $certificatePath -Force | Out-Null
 
-  foreach ($store in @('Cert:\CurrentUser\Root', 'Cert:\CurrentUser\TrustedPeople')) {
+  foreach ($store in @('Cert:\CurrentUser\TrustedPeople')) {
     $alreadyTrusted = Get-ChildItem $store |
       Where-Object Thumbprint -eq $certificate.Thumbprint |
       Select-Object -First 1
@@ -70,20 +70,29 @@ function Get-OrCreateSigningCertificate {
     }
   }
 
-  $machineRoot = Get-ChildItem 'Cert:\LocalMachine\Root' |
+  Get-ChildItem 'Cert:\CurrentUser\Root' -ErrorAction SilentlyContinue |
+    Where-Object Thumbprint -eq $certificate.Thumbprint |
+    Remove-Item -Force
+
+  $isAdministrator = (New-Object Security.Principal.WindowsPrincipal(
+    [Security.Principal.WindowsIdentity]::GetCurrent()
+  )).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+
+  $machineTrust = Get-ChildItem 'Cert:\LocalMachine\TrustedPeople' |
     Where-Object Thumbprint -eq $certificate.Thumbprint |
     Select-Object -First 1
-  if (-not $machineRoot) {
-    $isAdministrator = (New-Object Security.Principal.WindowsPrincipal(
-      [Security.Principal.WindowsIdentity]::GetCurrent()
-    )).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
-
+  if (-not $machineTrust) {
     if (-not $isAdministrator) {
-      throw "Windows requires the self-signed MSIX root certificate in LocalMachine\Root. Re-run this script from an Administrator PowerShell. Certificate exported to: $certificatePath"
+      throw "Windows requires this test MSIX certificate in LocalMachine\TrustedPeople. Re-run this script from an Administrator PowerShell. Certificate exported to: $certificatePath"
     }
 
-    Import-Certificate -FilePath $certificatePath -CertStoreLocation 'Cert:\LocalMachine\Root' | Out-Null
     Import-Certificate -FilePath $certificatePath -CertStoreLocation 'Cert:\LocalMachine\TrustedPeople' | Out-Null
+  }
+
+  if ($isAdministrator) {
+    Get-ChildItem 'Cert:\LocalMachine\Root' -ErrorAction SilentlyContinue |
+      Where-Object Thumbprint -eq $certificate.Thumbprint |
+      Remove-Item -Force
   }
 
   return $certificate

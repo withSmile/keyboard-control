@@ -34,18 +34,10 @@ let keyCaptureRequest = 0;
 let comboCaptureRequest = 0;
 let savedBlockedKeysSnapshot = null;
 let savedBlockedCombosSnapshot = null;
+const { escapeHtml } = window.rendererSecurity;
 
 function getKeyName(vkCode) {
   return keyNameMap[vkCode] || `VK(${vkCode})`;
-}
-
-function escapeHtml(value) {
-  return String(value ?? '')
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;')
-    .replaceAll("'", '&#039;');
 }
 
 function debounce(fn, delay) {
@@ -206,10 +198,10 @@ function switchTab(tabId) {
 function renderPresetCard(preset) {
   return `
     <div class="preset-card ${state.currentPreset === preset.id ? 'selected' : ''} ${preset.recommended ? 'recommended' : ''} ${preset.id === 'delta_force' ? 'delta-force' : ''} ${preset.isUser ? 'user-preset' : ''}"
-         data-preset="${preset.id}"
+         data-preset="${escapeHtml(preset.id)}"
          role="button"
          tabindex="0"
-         aria-label="${preset.isUser ? '用户预设' : '系统预设'}：${preset.name}">
+         aria-label="${preset.isUser ? '用户预设' : '系统预设'}：${escapeHtml(preset.name)}">
       <div class="preset-icon">${escapeHtml(preset.icon)}</div>
       <h4>${escapeHtml(preset.name)}</h4>
       <p>${escapeHtml(preset.description)}</p>
