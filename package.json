@@ -35,6 +35,10 @@
   "build": {
     "appId": "com.keyboardcontrol.app",
     "productName": "哨兵",
+    "electronLanguages": [
+      "zh-CN",
+      "en-US"
+    ],
     "publish": null,
     "directories": {
       "output": "dist"
@@ -42,6 +46,10 @@
     "icon": "assets/app-icon.ico",
     "files": [
       "src/**/*",
+      "!src/gamebar-widget/bin/**/*",
+      "!src/gamebar-widget/obj/**/*",
+      "!src/gamebar-widget/AppPackages/**/*",
+      "!src/gamebar-widget/*.log",
       "assets/**/*",
       "!assets/app-icon-source.png",
       "package.json"
