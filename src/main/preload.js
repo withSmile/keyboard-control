@@ -24,7 +24,6 @@ try {
     createUserPreset: (payload) => ipcRenderer.invoke('create-user-preset', payload),
     updateUserPreset: (presetId, payload) => ipcRenderer.invoke('update-user-preset', presetId, payload),
     deleteUserPreset: (presetId) => ipcRenderer.invoke('delete-user-preset', presetId),
-    toggleAutoMode: (enabled) => ipcRenderer.invoke('toggle-auto-mode', enabled),
     toggleAutoStart: (enabled) => ipcRenderer.invoke('toggle-auto-start', enabled),
     setOverlayEnabled: (enabled) => ipcRenderer.invoke('set-overlay-enabled', enabled),
     setOverlayAlwaysOnTop: (enabled) => ipcRenderer.invoke('set-overlay-always-on-top', enabled),
@@ -38,18 +37,8 @@ try {
     onOverlayAppearance: (callback) => ipcRenderer.on('overlay-appearance', (event, data) => callback(data)),
     onOverlayContext: (callback) => ipcRenderer.on('overlay-context', (event, data) => callback(data)),
     toggleGlobalMode: (enabled) => ipcRenderer.invoke('toggle-global-mode', enabled),
-    getDetectorStatus: () => ipcRenderer.invoke('get-detector-status'),
-    checkGameRunning: () => ipcRenderer.invoke('check-game-running'),
-    getRunningProcesses: () => ipcRenderer.invoke('get-running-processes'),
     exportConfig: () => ipcRenderer.invoke('export-config'),
     importConfig: () => ipcRenderer.invoke('import-config'),
-
-    onGameDetected: (callback) => {
-      ipcRenderer.on('game-detected', (event, processName) => callback(processName));
-    },
-    onGameExited: (callback) => {
-      ipcRenderer.on('game-exited', (event, processName) => callback(processName));
-    },
     onHookStatusChanged: (callback) => {
       ipcRenderer.on('hook-status-changed', (event, status) => callback(status));
     }

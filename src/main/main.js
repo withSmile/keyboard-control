@@ -12,8 +12,8 @@ const {
   getHookStatus,
   onStatusChanged
 } = require('./keyboardHook');
-const processDetector = require('./processDetector');
 const autoStart = require('./autoStart');
+const { migrateToManualMode } = require('./interceptionMode');
 const { GAME_PRESETS, getAllPresets, getPreset } = require('../shared/gamePresets');
 const { getAllKeys, CATEGORIES, getKeyName } = require('../shared/keyCodes');
 const { getTklLayout, getNumpadLayout, getLayoutPresets } = require('../shared/keyboardLayout');
@@ -21,7 +21,6 @@ const { getTklLayout, getNumpadLayout, getLayoutPresets } = require('../shared/k
 let mainWindow = null;
 let overlayWindow = null;
 let tray = null;
-let autoModeEnabled = false;
 let globalModeEnabled = false;
 let currentPresetId = null;
 let inputDialogActive = false;
@@ -237,21 +236,16 @@ function isDeltaPreset(config) {
 
 function getOverlayContext(config = loadConfig()) {
   const mode = normalizeOverlayContentMode(config.overlayContentMode);
-  const detectedProcess = processDetector.getCurrentStatus()?.currentProcess || '';
-  const deltaDetected = ['deltaforceclient-win64-shipping.exe', 'delta_force_launcher.exe']
-    .includes(String(detectedProcess).toLowerCase());
   const deltaSelected = isDeltaPreset(config);
-  const showPasswords = mode === 'delta' || (mode === 'auto' && (deltaDetected || deltaSelected));
+  const showPasswords = mode === 'delta' || (mode === 'auto' && deltaSelected);
   const reason = mode === 'delta'
     ? 'manual'
     : mode === 'clock'
       ? 'clock-only'
-      : deltaDetected
-        ? 'game-detected'
-        : deltaSelected
-          ? 'delta-preset'
-          : 'other-game';
-  return { mode, showPasswords, reason, detectedProcess };
+      : deltaSelected
+        ? 'delta-preset'
+        : 'other-preset';
+  return { mode, showPasswords, reason, detectedProcess: '' };
 }
 
 function resizeOverlayForContext(showPasswords) {
@@ -567,48 +561,6 @@ function applyPreset(presetId) {
   return { keys, combos, preset };
 }
 
-function setupProcessDetector() {
-  processDetector.onGameDetected(async (processName) => {
-    console.log('检测到游戏进程:', processName);
-    if (mainWindow) {
-      mainWindow.webContents.send('game-detected', processName);
-    }
-    await updateHookState();
-    applyOverlayTopmost(loadConfig().overlayAlwaysOnTop !== false);
-    sendOverlayContext();
-  });
-
-  processDetector.onGameExited(async (processName) => {
-    console.log('游戏进程退出:', processName);
-    if (mainWindow) {
-      mainWindow.webContents.send('game-exited', processName);
-    }
-    await updateHookState();
-    applyOverlayTopmost(loadConfig().overlayAlwaysOnTop !== false);
-    sendOverlayContext();
-  });
-}
-
-function updateAutoModeTargets() {
-  const config = loadConfig();
-  let processNames = [];
-
-  // Editing a preset creates a draft and clears currentPreset. Keep the
-  // source preset's process targets so auto mode continues to follow the game.
-  const targetPresetId = config.currentPreset || config.draftSourcePreset;
-  if (targetPresetId) {
-    const preset = getPresetById(targetPresetId, config);
-    if (preset && Array.isArray(preset.processNames)) {
-      processNames = [...preset.processNames];
-    }
-  }
-
-  processDetector.setTargetProcesses(processNames);
-  if (autoModeEnabled) {
-    void processDetector.checkOnce();
-  }
-}
-
 async function updateHookState() {
   const config = loadConfig();
   const keys = config.blockedKeys || [];
@@ -623,9 +575,6 @@ async function updateHookState() {
   } else if (globalModeEnabled) {
     shouldBeActive = hasBlocking;
     console.log('[updateHookState] 全局模式启用, hasBlocking:', hasBlocking);
-  } else if (autoModeEnabled && processDetector.isGameRunning()) {
-    shouldBeActive = hasBlocking;
-    console.log('[updateHookState] 自动模式+游戏运行中, hasBlocking:', hasBlocking);
   }
 
   console.log('[updateHookState] shouldBeActive:', shouldBeActive, '当前active:', status.active);
@@ -648,7 +597,6 @@ async function updateHookState() {
 app.whenReady().then(async () => {
   if (!hasSingleInstanceLock) return;
   createWindow();
-  setupProcessDetector();
   onStatusChanged(status => {
     if (mainWindow && !mainWindow.isDestroyed()) {
       mainWindow.webContents.send('hook-status-changed', status);
@@ -658,23 +606,18 @@ app.whenReady().then(async () => {
   const config = loadConfig();
   writeGameBarWidgetState(config);
   createOverlayWindow();
-  autoModeEnabled = config.autoMode || false;
-  globalModeEnabled = config.globalMode || false;
-  let configMigrated = false;
+  const modeMigration = migrateToManualMode(config);
+  Object.assign(config, modeMigration.config);
+  globalModeEnabled = config.globalMode;
+  let configMigrated = modeMigration.changed;
 
-  if (config.enabled && !autoModeEnabled && !globalModeEnabled) {
+  if (config.enabled && !globalModeEnabled) {
     config.globalMode = true;
     globalModeEnabled = true;
     configMigrated = true;
   }
   if (Object.prototype.hasOwnProperty.call(config, 'enabled')) {
     delete config.enabled;
-    configMigrated = true;
-  }
-
-  if (autoModeEnabled && globalModeEnabled) {
-    config.autoMode = false;
-    autoModeEnabled = false;
     configMigrated = true;
   }
 
@@ -716,8 +659,6 @@ app.whenReady().then(async () => {
     }
   }
 
-  updateAutoModeTargets();
-
   if (savedKeys.length > 0) {
     setBlockedKeys(savedKeys);
   }
@@ -726,10 +667,6 @@ app.whenReady().then(async () => {
   }
 
   await updateHookState();
-
-  if (autoModeEnabled) {
-    processDetector.startDetection();
-  }
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) {
@@ -742,7 +679,6 @@ app.on('window-all-closed', () => {
   clearTimeout(passwordRefreshTimer);
   cancelKeyCapture();
   void uninstallHook();
-  processDetector.stopDetection();
   if (process.platform !== 'darwin') {
     app.quit();
   }
@@ -796,7 +732,7 @@ ipcMain.handle('get-config', async () => {
   return {
     blockedKeys: config.blockedKeys || [],
     blockedCombos: config.blockedCombos || [],
-    autoMode: config.autoMode || false,
+    autoMode: false,
     autoStart: registeredAutoStart,
     globalMode: config.globalMode || false,
     currentPreset: config.currentPreset || null,
@@ -807,8 +743,7 @@ ipcMain.handle('get-config', async () => {
     overlayAppearance: normalizeOverlayAppearance(config.overlayAppearance),
     overlayContentMode: normalizeOverlayContentMode(config.overlayContentMode),
     overlayContext: getOverlayContext(config),
-    hookActive: getHookStatus().active,
-    detectorStatus: processDetector.getCurrentStatus()
+    hookActive: getHookStatus().active
   };
 });
 
@@ -945,7 +880,6 @@ ipcMain.handle('create-user-preset', async (event, payload) => {
   saveConfig(config);
   setBlockedKeys(blockedKeys);
   setBlockedCombos(blockedCombos);
-  updateAutoModeTargets();
   await updateHookState();
   return { success: true, preset, keys: blockedKeys, combos: blockedCombos, presets: getAllAvailablePresets(config) };
 });
@@ -958,7 +892,9 @@ ipcMain.handle('update-user-preset', (event, presetId, payload) => {
 
   const name = cleanPresetText(payload?.name, 40);
   const description = cleanPresetText(payload?.description, 120);
-  const processNames = cleanProcessNames(payload?.processNames);
+  const processNames = payload?.processNames === undefined
+    ? cleanProcessNames(presets[index].processNames)
+    : cleanProcessNames(payload.processNames);
   if (!name) return { success: false, error: '请输入预设名称' };
 
   const updated = {
@@ -978,9 +914,6 @@ ipcMain.handle('update-user-preset', (event, presetId, payload) => {
   presets[index] = updated;
   config.userPresets = presets;
   saveConfig(config);
-  if (config.currentPreset === presetId) {
-    updateAutoModeTargets();
-  }
   return { success: true, preset: { ...updated, isUser: true }, presets: getAllAvailablePresets(config) };
 });
 
@@ -1004,7 +937,6 @@ ipcMain.handle('delete-user-preset', async (event, presetId) => {
     setBlockedCombos(config.blockedCombos);
   }
   saveConfig(config);
-  updateAutoModeTargets();
   await updateHookState();
   return {
     success: true,
@@ -1022,7 +954,6 @@ ipcMain.handle('apply-preset', async (event, presetId) => {
     return { success: false, error: '预设不存在' };
   }
 
-  updateAutoModeTargets();
   await updateHookState();
 
   return {
@@ -1042,8 +973,6 @@ ipcMain.handle('set-blocked-keys', async (event, keys, draftSourcePreset) => {
   saveConfig(config);
   setBlockedKeys(keys);
   currentPresetId = null;
-  updateAutoModeTargets();
-
   await updateHookState();
 
   return { success: true, hookActive: getHookStatus().active };
@@ -1058,60 +987,21 @@ ipcMain.handle('set-blocked-combos', async (event, combos, draftSourcePreset) =>
   saveConfig(config);
   setBlockedCombos(normalizedCombos);
   currentPresetId = null;
-  updateAutoModeTargets();
-
   await updateHookState();
 
   return { success: true, combos: normalizedCombos, hookActive: getHookStatus().active };
 });
 
-ipcMain.handle('toggle-auto-mode', async (event, enabled) => {
-  const config = loadConfig();
-  config.autoMode = enabled;
-  autoModeEnabled = enabled;
-
-  if (enabled) {
-    config.globalMode = false;
-    globalModeEnabled = false;
-  }
-  saveConfig(config);
-
-  updateAutoModeTargets();
-
-  if (enabled) {
-    processDetector.startDetection();
-    processDetector.checkOnce();
-  } else {
-    processDetector.stopDetection();
-    await updateHookState();
-  }
-
-  return {
-    success: true,
-    autoMode: enabled,
-    globalMode: globalModeEnabled,
-    detectorStatus: processDetector.getCurrentStatus()
-  };
-});
-
 ipcMain.handle('toggle-global-mode', async (event, enabled) => {
   const config = loadConfig();
-  config.globalMode = enabled;
-  globalModeEnabled = enabled;
-
-  if (enabled) {
-    config.autoMode = false;
-    autoModeEnabled = false;
-  }
+  config.globalMode = Boolean(enabled);
+  config.autoMode = false;
+  globalModeEnabled = config.globalMode;
   saveConfig(config);
 
   console.log('[全局模式] 切换为:', enabled);
   console.log('[全局模式] blockedKeys:', config.blockedKeys);
   console.log('[全局模式] blockedCombos:', config.blockedCombos);
-
-  if (enabled) {
-    processDetector.stopDetection();
-  }
 
   await updateHookState();
 
@@ -1120,9 +1010,8 @@ ipcMain.handle('toggle-global-mode', async (event, enabled) => {
 
   return {
     success: true,
-    globalMode: enabled,
-    autoMode: autoModeEnabled,
-    detectorStatus: processDetector.getCurrentStatus(),
+    globalMode: globalModeEnabled,
+    autoMode: false,
     hookActive: status.active
   };
 });
@@ -1219,21 +1108,4 @@ ipcMain.handle('finish-overlay-positioning', () => {
 
 ipcMain.handle('get-hook-status', () => {
   return getHookStatus();
-});
-
-ipcMain.handle('get-detector-status', () => {
-  return processDetector.getCurrentStatus();
-});
-
-ipcMain.handle('check-game-running', async () => {
-  return await processDetector.checkOnce();
-});
-
-ipcMain.handle('get-running-processes', async () => {
-  try {
-    const processes = await processDetector.getAllRunningProcesses();
-    return { success: true, processes };
-  } catch (error) {
-    return { success: false, error: error.message };
-  }
 });

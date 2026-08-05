@@ -1,9 +1,9 @@
 let state = {
   blockedKeys: new Set(),
   blockedCombos: [],
-  autoMode: false,
   autoStart: false,
   globalMode: false,
+  hookActive: false,
   overlayEnabled: true,
   overlayAlwaysOnTop: true,
   overlayAppearance: { lightness: 27, opacity: 78 },
@@ -23,8 +23,6 @@ let allPresets = [];
 let keyboardLayout = [];
 let numpadLayout = [];
 let currentLayout = 'tkl';
-let gameRunning = false;
-let currentGameProcess = null;
 let editingPresetId = null;
 let creatingFromPresetId = null;
 let pendingDeletePresetId = null;
@@ -83,7 +81,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     renderSelectedKeys();
     updateStatus();
     bindEvents();
-    setupGameListeners();
+    setupStatusListeners();
     console.log('初始化完成');
   } catch (error) {
     console.error('初始化失败:', error);
@@ -99,9 +97,9 @@ async function loadConfig() {
   const config = await window.electronAPI.getConfig();
   state.blockedKeys = new Set(config.blockedKeys);
   state.blockedCombos = config.blockedCombos || [];
-  state.autoMode = config.autoMode;
   state.autoStart = config.autoStart;
   state.globalMode = config.globalMode || false;
+  state.hookActive = Boolean(config.hookActive);
   state.overlayEnabled = config.overlayEnabled !== false;
   state.overlayAlwaysOnTop = config.overlayAlwaysOnTop !== false;
   state.overlayAppearance = config.overlayAppearance || state.overlayAppearance;
@@ -112,7 +110,7 @@ async function loadConfig() {
 
   updateSavedSnapshot();
 
-  updateAutoStatus(config.detectorStatus);
+  updateInterceptStatus();
   updateStatus();
   updateModeSegmented();
   document.getElementById('autoStartToggle').checked = state.autoStart;
@@ -152,9 +150,8 @@ function updateOverlayContentMode() {
   const reasonLabels = {
     'manual': '密码常驻',
     'clock-only': '仅显示时间',
-    'game-detected': '已检测三角洲',
     'delta-preset': '三角洲预设',
-    'other-game': '密码已收起'
+    'other-preset': '密码已收起'
   };
   status.textContent = reasonLabels[state.overlayContext?.reason] || '等待状态';
   status.classList.toggle('active', Boolean(state.overlayContext?.showPasswords));
@@ -215,11 +212,7 @@ function renderPresetCard(preset) {
       <p>${escapeHtml(preset.description)}</p>
       <div class="preset-meta">
         <span>${preset.blockedKeys.length} 单键 + ${(preset.blockedCombos || []).length} 组合</span>
-        <span class="${preset.processNames && preset.processNames.length > 0 ? 'auto-detect' : ''}">
-          ${preset.isUser
-            ? (preset.processNames && preset.processNames.length > 0 ? '● 用户 · 自动' : '○ 用户 · 手动')
-            : (preset.processNames && preset.processNames.length > 0 ? '● 自动检测' : '○ 手动')}
-        </span>
+        <span>${preset.isUser ? '◆ 用户预设' : '◇ 系统预设'}</span>
       </div>
       ${preset.isUser ? `
         <div class="preset-card-actions">
@@ -264,8 +257,7 @@ function filterPresets(presets) {
   if (!query) return presets;
   return presets.filter(p =>
     p.name.toLowerCase().includes(query) ||
-    (p.description && p.description.toLowerCase().includes(query)) ||
-    (p.processNames && p.processNames.some(n => n.toLowerCase().includes(query)))
+    (p.description && p.description.toLowerCase().includes(query))
   );
 }
 
@@ -359,7 +351,6 @@ async function openPresetDialog(preset = null, sourcePreset = null) {
   document.getElementById('presetSubmitBtn').textContent = preset ? '保存修改' : (sourcePreset ? '另存' : '创建');
   document.getElementById('presetNameInput').value = preset?.name || (sourcePreset ? `${sourcePreset.name} - 个人` : '');
   document.getElementById('presetDescriptionInput').value = preset?.description || sourcePreset?.description || '';
-  document.getElementById('presetProcessesInput').value = (preset?.processNames || sourcePreset?.processNames || []).join(', ');
   document.getElementById('presetRulesOption').hidden = !preset;
   document.getElementById('presetUseCurrentRules').checked = false;
   const dialog = document.getElementById('presetDialog');
@@ -387,7 +378,9 @@ async function saveUserPreset(event) {
   const payload = {
     name: document.getElementById('presetNameInput').value,
     description: document.getElementById('presetDescriptionInput').value,
-    processNames: document.getElementById('presetProcessesInput').value,
+    processNames: creatingFromPresetId
+      ? allPresets.find(preset => preset.id === creatingFromPresetId)?.processNames
+      : undefined,
     useCurrentRules: editingPresetId
       ? document.getElementById('presetUseCurrentRules').checked
       : Boolean(creatingFromPresetId)
@@ -433,7 +426,6 @@ async function saveCurrentRulesToPreset() {
   const result = await window.electronAPI.updateUserPreset(preset.id, {
     name: preset.name,
     description: preset.description,
-    processNames: preset.processNames,
     useCurrentRules: true
   });
   if (!result.success) {
@@ -1085,25 +1077,24 @@ function updateStatus() {
   const badge = document.getElementById('statusBadge');
   const statusText = badge.querySelector('.status-text');
 
-  badge.classList.remove('active', 'auto-active');
+  badge.classList.remove('active');
 
   const hasBlocking = state.blockedKeys.size > 0 || (state.blockedCombos && state.blockedCombos.length > 0);
 
-  if (state.globalMode && hasBlocking) {
+  if (state.globalMode && state.hookActive && hasBlocking) {
     badge.classList.add('active');
-    statusText.textContent = '全局拦截';
-  } else if (state.autoMode && gameRunning) {
-    badge.classList.add('auto-active');
-    statusText.textContent = '作战中';
+    statusText.textContent = '拦截已开启';
+  } else if (state.globalMode && !state.hookActive) {
+    statusText.textContent = '钩子未启动';
+  } else if (state.globalMode) {
+    statusText.textContent = '未配置按键';
   } else {
-    statusText.textContent = '待机中';
+    statusText.textContent = '拦截已关闭';
   }
 }
 
 function getCurrentMode() {
-  if (state.globalMode) return 'global';
-  if (state.autoMode) return 'auto';
-  return 'off';
+  return state.globalMode ? 'on' : 'off';
 }
 
 function updateModeSegmented() {
@@ -1116,54 +1107,31 @@ function updateModeSegmented() {
   });
 }
 
-function updateAutoStatus(detectorStatus) {
-  const statusEl = document.getElementById('autoStatus');
-  const iconEl = statusEl.querySelector('.auto-status-icon');
-  const textEl = statusEl.querySelector('.auto-status-text');
+function updateInterceptStatus() {
+  const statusEl = document.getElementById('interceptStatus');
+  const iconEl = statusEl.querySelector('.intercept-status-icon');
+  const textEl = statusEl.querySelector('.intercept-status-text');
 
-  if (!state.autoMode) {
-    statusEl.classList.remove('running');
-    iconEl.textContent = '⏸';
-    textEl.textContent = '自动模式未启用';
-    return;
-  }
-
-  if (detectorStatus && detectorStatus.currentProcess) {
+  if (state.globalMode && state.hookActive) {
     statusEl.classList.add('running');
     iconEl.textContent = '✓';
-    textEl.textContent = `已检测到：${detectorStatus.currentProcess}`;
-    gameRunning = true;
-    currentGameProcess = detectorStatus.currentProcess;
+    textEl.textContent = '拦截已开启，当前规则立即生效';
+  } else if (state.globalMode) {
+    statusEl.classList.remove('running');
+    iconEl.textContent = '!';
+    textEl.textContent = '拦截已开启，但键盘钩子未启动';
   } else {
     statusEl.classList.remove('running');
-    iconEl.textContent = '◎';
-    textEl.textContent = '正在扫描游戏进程...';
-    gameRunning = false;
-    currentGameProcess = null;
+    iconEl.textContent = '○';
+    textEl.textContent = '拦截已关闭';
   }
-
-  updateStatus();
 }
 
-function setupGameListeners() {
-  window.electronAPI.onGameDetected((processName) => {
-    gameRunning = true;
-    currentGameProcess = processName;
-    showToast(`检测到游戏：${processName}，已自动启用屏蔽`, 'success');
-    updateStatus();
-    updateAutoStatus({ currentProcess: processName });
-  });
-
-  window.electronAPI.onGameExited((processName) => {
-    gameRunning = false;
-    currentGameProcess = null;
-    showToast(`游戏已退出，屏蔽已关闭`, 'success');
-    updateStatus();
-    updateAutoStatus({ currentProcess: null });
-  });
-
+function setupStatusListeners() {
   window.electronAPI.onHookStatusChanged((status) => {
+    state.hookActive = Boolean(status?.active);
     updateStatus();
+    updateInterceptStatus();
   });
 }
 
@@ -1215,96 +1183,6 @@ function bindEvents() {
   document.getElementById('presetCancelBtn').addEventListener('click', closePresetDialog);
   document.getElementById('presetDialog').addEventListener('close', handlePresetDialogClosed);
 
-  let runningProcesses = [];
-  let selectedProcesses = new Set();
-
-  document.getElementById('detectProcessBtn').addEventListener('click', async () => {
-    const btn = document.getElementById('detectProcessBtn');
-    btn.disabled = true;
-    btn.textContent = '检测中...';
-    try {
-      const result = await window.electronAPI.getRunningProcesses();
-      if (result.success) {
-        runningProcesses = result.processes;
-        selectedProcesses = new Set();
-        document.getElementById('processSearchInput').value = '';
-        renderProcessList('');
-        document.getElementById('processListConfirmBtn').disabled = true;
-        document.getElementById('processListDialog').showModal();
-      } else {
-        showToast('获取进程列表失败：' + result.error, 'error');
-      }
-    } catch (error) {
-      showToast('获取进程列表失败', 'error');
-    } finally {
-      btn.disabled = false;
-      btn.textContent = '检测进程';
-    }
-  });
-
-  document.getElementById('processSearchInput').addEventListener('input', (e) => {
-    renderProcessList(e.target.value);
-  });
-
-  document.getElementById('processListDialogClose').addEventListener('click', () => {
-    document.getElementById('processListDialog').close();
-  });
-  document.getElementById('processListCancelBtn').addEventListener('click', () => {
-    document.getElementById('processListDialog').close();
-  });
-  document.getElementById('processListConfirmBtn').addEventListener('click', () => {
-    const currentInput = document.getElementById('presetProcessesInput').value.trim();
-    const existing = currentInput ? currentInput.split(/[,，]/).map(s => s.trim()).filter(Boolean) : [];
-    const combined = [...new Set([...existing, ...selectedProcesses])];
-    document.getElementById('presetProcessesInput').value = combined.join(', ');
-    document.getElementById('processListDialog').close();
-  });
-
-  function renderProcessList(filter) {
-    const listEl = document.getElementById('processList');
-    const query = filter.toLowerCase().trim();
-    const filtered = query
-      ? runningProcesses.filter(p => p.toLowerCase().includes(query))
-      : runningProcesses;
-
-    if (filtered.length === 0) {
-      listEl.innerHTML = '<div class="process-empty">没有找到匹配的进程</div>';
-      return;
-    }
-
-    listEl.innerHTML = filtered.map(proc => `
-      <div class="process-item ${selectedProcesses.has(proc) ? 'selected' : ''}"
-           data-process="${escapeHtml(proc)}"
-           role="checkbox"
-           aria-checked="${selectedProcesses.has(proc) ? 'true' : 'false'}"
-           tabindex="0">
-        ${escapeHtml(proc)}
-      </div>
-    `).join('');
-
-    listEl.querySelectorAll('.process-item').forEach(item => {
-      const toggleProc = () => {
-        const proc = item.dataset.process;
-        if (selectedProcesses.has(proc)) {
-          selectedProcesses.delete(proc);
-          item.classList.remove('selected');
-          item.setAttribute('aria-checked', 'false');
-        } else {
-          selectedProcesses.add(proc);
-          item.classList.add('selected');
-          item.setAttribute('aria-checked', 'true');
-        }
-        document.getElementById('processListConfirmBtn').disabled = selectedProcesses.size === 0;
-      };
-      item.addEventListener('click', toggleProc);
-      item.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault();
-          toggleProc();
-        }
-      });
-    });
-  }
   document.getElementById('deletePresetDialogClose').addEventListener('click', closeDeletePresetDialog);
   document.getElementById('deletePresetCancelBtn').addEventListener('click', closeDeletePresetDialog);
   document.getElementById('deletePresetConfirmBtn').addEventListener('click', confirmDeleteUserPreset);
@@ -1344,36 +1222,23 @@ function bindEvents() {
     });
 
     try {
-      let result;
-      if (newMode === 'global') {
-        result = await window.electronAPI.toggleGlobalMode(true);
-      } else if (newMode === 'auto') {
-        result = await window.electronAPI.toggleAutoMode(true);
-      } else {
-        if (currentMode === 'global') {
-          result = await window.electronAPI.toggleGlobalMode(false);
-        } else if (currentMode === 'auto') {
-          result = await window.electronAPI.toggleAutoMode(false);
-        }
-      }
+      const result = await window.electronAPI.toggleGlobalMode(newMode === 'on');
 
       if (result) {
         state.globalMode = result.globalMode;
-        state.autoMode = result.autoMode;
-        updateAutoStatus(result.detectorStatus);
+        state.hookActive = Boolean(result.hookActive);
+        updateInterceptStatus();
         updateStatus();
         updateModeSegmented();
 
-        if (newMode === 'global') {
+        if (newMode === 'on') {
           if (!result.hookActive) {
-            showToast('全局拦截已保存，但键盘钩子安装失败。请检查运行权限后重试。', 'error');
+            showToast('拦截已开启，但键盘钩子安装失败。请检查运行权限后重试。', 'error');
           } else {
-            showToast('全局拦截已开启', 'success');
+            showToast('按键拦截已开启', 'success');
           }
-        } else if (newMode === 'auto') {
-          showToast('自动作战已开启', 'success');
         } else {
-          showToast('拦截已关闭', 'success');
+          showToast('按键拦截已关闭', 'success');
         }
       }
     } catch (error) {
