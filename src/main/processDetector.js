@@ -68,18 +68,16 @@ function checkProcesses() {
         })
         .filter(Boolean);
 
-      // Games may append a launcher, anti-cheat, or build suffix to the
-      // configured executable name. Treat a matching executable prefix as
-      // the same target so entering fullscreen does not disable the hook.
-      const foundProcess = targetProcesses.find(target =>
-        runningProcesses.some(running =>
-          running === target || running.startsWith(target.replace(/\.exe$/, ''))
-        )
-      );
+      const foundProcess = findMatchingProcess(runningProcesses);
 
       resolve(foundProcess || null);
     });
   });
+}
+
+function findMatchingProcess(runningProcesses, targets = targetProcesses) {
+  const runningSet = new Set(runningProcesses.map(name => String(name).toLowerCase()));
+  return targets.find(target => runningSet.has(String(target).toLowerCase())) || null;
 }
 
 async function checkOnce() {
@@ -149,5 +147,6 @@ module.exports = {
   stopDetection,
   getCurrentStatus,
   isGameRunning,
-  getAllRunningProcesses
+  getAllRunningProcesses,
+  findMatchingProcess
 };
