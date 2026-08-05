@@ -1,15 +1,15 @@
-# Keyboard Control
+# Sentinel
 
 ## Introduction
 
-Keyboard Control is a keyboard blocking tool specifically designed for the Windows platform. Primarily targeting gamers, this tool effectively blocks system-level shortcuts (such as the `Win` key, `Alt+Tab`, etc.), preventing accidental presses from minimizing the game window or triggering operating system interventions during intense gameplay, thereby providing an immersive gaming experience.
+Sentinel is a keyboard blocking tool specifically designed for Windows. Primarily targeting gamers, it blocks system-level shortcuts such as the `Win` key and `Alt+Tab`, preventing accidental presses from minimizing the game window or triggering operating system actions during gameplay.
 
-The program supports "Preset Mode" and "Manual Mode," and features process detection capabilities to enable automatic starting and stopping.
+The program provides game presets and custom key rules. Interception is controlled explicitly with the Enable Interception and Disable Interception buttons; no game process detection is performed.
 
 ## Key Features
 
 - **🎮 Game Preset Support**: Includes optimized configurations for popular games (such as Delta Force), requiring no complex setup for one-click application.
-- **⚡ Smart Auto Detection**: Monitors specified game processes. Blocking rules are automatically enabled when the game starts and the system is automatically restored after the game exits.
+- **⚡ Manual Start and Stop**: Enable interception when needed and disable it immediately after playing, without relying on process detection.
 - **🛡️ Combo Key Blocking**: Supports not only single-key blocking but also custom complex combination keys (supporting Ctrl, Alt, Shift, Win modifiers).
 - **🖥️ Visual Keyboard Layout**: Provides an intuitive graphical interface where blocked keys can be easily selected by clicking on the keyboard.
 - **🟢 Lightweight Tray Operation**: The program resides in the system tray, does not occupy taskbar space, has extremely low memory usage, and operates silently in the background.
@@ -18,7 +18,7 @@ The program supports "Preset Mode" and "Manual Mode," and features process detec
 
 - **Frontend UI**: Built based on the [Electron](https://www.electronjs.org/) framework, using native HTML/CSS/JS to render the interface.
 - **Core Interception**: Utilizes a native Hook host (`KeyboardHookHost`) written in C#, leveraging Windows APIs (`Low-Level Keyboard Hook`) for low-level keyboard event interception, ensuring the timeliness and stability of blocking.
-- **Process Monitoring**: Features an independent built-in process detection module to monitor the running status of target games in real-time.
+- **Local Configuration**: Presets, blocking rules, and interception state are stored in the current Windows user's local configuration.
 
 ## Installation & Running
 
@@ -37,7 +37,7 @@ The program supports "Preset Mode" and "Manual Mode," and features process detec
 3. **Configure**:
    - Click the tray icon to open the main window.
    - Select a game preset on the **Presets** tab, or switch to the **Keys** tab to customize blocking rules.
-   - Enable the **Auto Detect** function on the **Settings** tab and select the game processes to associate.
+   - Return to the **Presets** tab and click **Enable Interception**. Click **Disable Interception** after playing.
 
 ## User Guide
 
@@ -50,10 +50,10 @@ The program supports "Preset Mode" and "Manual Mode," and features process detec
 - Browse the system-preconfigured game configurations in the **Presets** tab.
 - Click any preset card to immediately apply the preset's blocking rules.
 
-### 3. Auto Mode
-- Enable "Auto Detect" in **Settings**.
-- Select the target game process.
-- After configuration, when the target game is running, the status bar will display "Auto Activated," and the blocking rules will take effect automatically; they will recover automatically after the game exits.
+### 3. Manual Interception Control
+- Select a preset and save the blocking rules, then click **Enable Interception** to apply them immediately.
+- Click **Disable Interception** whenever key blocking is no longer needed.
+- Sentinel does not detect whether a game is running; the user controls the interception state explicitly.
 
 ## Frequently Asked Questions (FAQ)
 
@@ -61,7 +61,7 @@ The program supports "Preset Mode" and "Manual Mode," and features process detec
 A: Intercepting system-level keyboard events (especially low-level global hooks) requires high system privileges, so please ensure the program has sufficient permissions while running.
 
 **Q: Are blocking rules effective on the desktop?**
-A: By default, all rules are effective globally. If you enable "Auto Detect" and select a specific game, the rules will only take effect when that game window is active.
+A: Yes. After Enable Interception is selected, the current rules apply globally, including on the desktop. Select Disable Interception when blocking is no longer needed.
 
 ## Contributing
 
