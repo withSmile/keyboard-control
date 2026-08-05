@@ -1,7 +1,7 @@
 {
   "name": "keyboard-control",
-  "version": "1.6.1",
-  "description": "哨兵助手 - 游戏按键屏蔽防误触工具",
+  "version": "1.6.2",
+  "description": "哨兵 - 游戏按键屏蔽防误触工具",
   "main": "src/main/main.js",
   "scripts": {
     "build:native": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-native.ps1",
@@ -34,7 +34,7 @@
   },
   "build": {
     "appId": "com.keyboardcontrol.app",
-    "productName": "哨兵助手",
+    "productName": "哨兵",
     "publish": null,
     "directories": {
       "output": "dist"
