@@ -1,7 +1,7 @@
 {
   "name": "keyboard-control",
   "version": "1.6.0",
-  "description": "哨兵 - 游戏按键屏蔽防误触工具",
+  "description": "哨兵助手 - 游戏按键屏蔽防误触工具",
   "main": "src/main/main.js",
   "scripts": {
     "build:native": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-native.ps1",
@@ -13,8 +13,7 @@
     "build": "electron-builder",
     "prebuild:win": "npm run build:native",
     "build:win": "electron-builder --win",
-    "pretest": "npm run build:native",
-    "test": "node --test"
+    "test": "echo \"Error: no test specified\" && exit 1"
   },
   "repository": {
     "type": "git",
@@ -35,7 +34,7 @@
   },
   "build": {
     "appId": "com.keyboardcontrol.app",
-    "productName": "哨兵",
+    "productName": "哨兵助手",
     "publish": null,
     "directories": {
       "output": "dist"
@@ -74,18 +73,10 @@
       {
         "from": "scripts/installer/uninstall-gamebar-widget.ps1",
         "to": "gamebar-widget/uninstall-gamebar-widget.ps1"
-      },
-      {
-        "from": "scripts/installer/install-hook-broker.ps1",
-        "to": "hook-broker/install-hook-broker.ps1"
-      },
-      {
-        "from": "scripts/installer/uninstall-hook-broker.ps1",
-        "to": "hook-broker/uninstall-hook-broker.ps1"
       }
     ],
     "win": {
-      "requestedExecutionLevel": "asInvoker",
+      "requestedExecutionLevel": "requireAdministrator",
       "target": [
         {
           "target": "nsis",

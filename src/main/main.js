@@ -10,22 +10,10 @@ const {
   captureKeyInput,
   cancelKeyCapture,
   getHookStatus,
-  onStatusChanged,
-  checkBrokerAvailable
+  onStatusChanged
 } = require('./keyboardHook');
 const processDetector = require('./processDetector');
 const autoStart = require('./autoStart');
-const brokerInstaller = require('./brokerInstaller');
-const { isStartupCommand, shouldShowWindowForSecondInstance } = require('./startup');
-const {
-  DEFAULT_CONFIG,
-  cleanPresetText,
-  cleanProcessNames,
-  normalizeBlockedKeys,
-  normalizeBlockedCombos,
-  normalizeConfig,
-  normalizeImportedConfig
-} = require('./configValidation');
 const { GAME_PRESETS, getAllPresets, getPreset } = require('../shared/gamePresets');
 const { getAllKeys, CATEGORIES, getKeyName } = require('../shared/keyCodes');
 const { getTklLayout, getNumpadLayout, getLayoutPresets } = require('../shared/keyboardLayout');
@@ -39,14 +27,13 @@ let currentPresetId = null;
 let inputDialogActive = false;
 let passwordRefreshTimer = null;
 let overlayEditMode = false;
-const isStartupLaunch = isStartupCommand(process.argv);
+const isStartupLaunch = process.argv.includes('--startup');
 const hasSingleInstanceLock = app.requestSingleInstanceLock();
 
 if (!hasSingleInstanceLock) {
   app.quit();
 } else {
-  app.on('second-instance', (event, commandLine) => {
-    if (!shouldShowWindowForSecondInstance(commandLine)) return;
+  app.on('second-instance', () => {
     if (!mainWindow || mainWindow.isDestroyed()) return;
     if (mainWindow.isMinimized()) mainWindow.restore();
     mainWindow.show();
@@ -69,12 +56,27 @@ function loadConfig() {
   try {
     const configPath = getConfigPath();
     if (fs.existsSync(configPath)) {
-      return normalizeConfig(JSON.parse(fs.readFileSync(configPath, 'utf-8')));
+      return JSON.parse(fs.readFileSync(configPath, 'utf-8'));
     }
   } catch (e) {
     console.error('加载配置失败:', e);
   }
-  return normalizeConfig(DEFAULT_CONFIG);
+  return {
+    blockedKeys: [0x5B, 0x5C],
+    blockedCombos: [],
+    autoMode: false,
+    autoStart: false,
+    globalMode: false,
+    currentPreset: 'win_only',
+    draftSourcePreset: null,
+    userPresets: [],
+    minimizeToTray: true,
+    overlayEnabled: true,
+    overlayAlwaysOnTop: true,
+    overlayPosition: null,
+    overlayAppearance: { lightness: 27, opacity: 78 },
+    overlayContentMode: 'auto'
+  };
 }
 
 function saveConfig(config) {
@@ -314,7 +316,7 @@ function createWindow() {
       nodeIntegration: false
     },
     icon: path.join(__dirname, '../../assets/delta-force-icon.jpg'),
-    title: '哨兵'
+    title: '哨兵助手'
   });
 
   mainWindow.setMenuBarVisibility(false);
@@ -466,7 +468,7 @@ function createTray() {
     }
   ]);
 
-  tray.setToolTip('哨兵');
+  tray.setToolTip('哨兵助手');
   tray.setContextMenu(contextMenu);
 
   tray.on('click', () => {
@@ -482,7 +484,13 @@ function createTray() {
 }
 
 async function setAutoStart(enable) {
-  return enable ? autoStart.enableAutoStart(app) : autoStart.disableAutoStart(app);
+  // Remove the legacy Run-key registration. Elevated apps need Task Scheduler
+  // to start reliably at logon without an interactive UAC prompt.
+  app.setLoginItemSettings({
+    openAtLogin: false,
+    path: process.execPath
+  });
+  return enable ? autoStart.enableAutoStart() : autoStart.disableAutoStart();
 }
 
 function getUserPresets(config = loadConfig()) {
@@ -500,6 +508,42 @@ function getAllAvailablePresets(config = loadConfig()) {
 
 function getPresetById(presetId, config = loadConfig()) {
   return getPreset(presetId) || getUserPresets(config).find(preset => preset.id === presetId) || null;
+}
+
+function cleanPresetText(value, maxLength) {
+  return String(value || '').trim().slice(0, maxLength);
+}
+
+function cleanProcessNames(value) {
+  const entries = Array.isArray(value) ? value : String(value || '').split(/[,，;；\n]+/);
+  return [...new Set(entries
+    .map(item => path.win32.basename(String(item).trim()).slice(0, 80))
+    .filter(Boolean)
+  )].slice(0, 10);
+}
+
+function normalizeBlockedCombos(value) {
+  const seen = new Set();
+  const combos = [];
+  for (const item of Array.isArray(value) ? value : []) {
+    const key = Number(item?.key);
+    const modifiers = {
+      ctrl: Boolean(item?.modifiers?.ctrl),
+      alt: Boolean(item?.modifiers?.alt),
+      shift: Boolean(item?.modifiers?.shift),
+      win: Boolean(item?.modifiers?.win)
+    };
+    if (!Number.isInteger(key) || key < 1 || key > 255 || !Object.values(modifiers).some(Boolean)) continue;
+    const signature = `${modifiers.ctrl}:${modifiers.alt}:${modifiers.shift}:${modifiers.win}:${key}`;
+    if (seen.has(signature)) continue;
+    seen.add(signature);
+    const parts = Object.entries(modifiers).filter(([, enabled]) => enabled).map(([name]) =>
+      name === 'win' ? 'Win' : name[0].toUpperCase() + name.slice(1)
+    );
+    parts.push(getKeyName(key));
+    combos.push({ modifiers, key, name: parts.join(' + ') });
+  }
+  return combos;
 }
 
 function applyPreset(presetId) {
@@ -672,33 +716,6 @@ app.whenReady().then(async () => {
     }
   }
 
-  await brokerInstaller.startBrokerTask();
-
-  if (process.env.PORTABLE_EXECUTABLE_FILE && !await checkBrokerAvailable()) {
-    const response = await dialog.showMessageBox(mainWindow, {
-      type: 'warning',
-      title: '首次运行设置',
-      message: '需要安装高权限键盘服务',
-      detail: '该服务只负责按键规则和状态，安装到 Program Files 并通过受限命名管道通信。确认后 Windows 会显示一次管理员权限提示；以后启动不再询问。',
-      buttons: ['安装服务', '暂不安装'],
-      defaultId: 0,
-      cancelId: 1,
-      noLink: true
-    });
-    if (response.response === 0) {
-      const result = await brokerInstaller.installBroker();
-      if (!result.success || !await checkBrokerAvailable()) {
-        await dialog.showMessageBox(mainWindow, {
-          type: 'error',
-          title: '安装失败',
-          message: result.error || '高权限键盘服务未能启动',
-          detail: '普通权限程序仍可使用，但无法保证屏蔽管理员权限运行的游戏。',
-          buttons: ['确定']
-        });
-      }
-    }
-  }
-
   updateAutoModeTargets();
 
   if (savedKeys.length > 0) {
@@ -771,7 +788,7 @@ ipcMain.handle('set-input-dialog-active', async (event, active) => {
 
 ipcMain.handle('get-config', async () => {
   const config = loadConfig();
-  const registeredAutoStart = await autoStart.isAutoStartEnabled(app);
+  const registeredAutoStart = await autoStart.isAutoStartEnabled();
   if (config.autoStart !== registeredAutoStart) {
     config.autoStart = registeredAutoStart;
     saveConfig(config);
@@ -824,7 +841,7 @@ ipcMain.handle('export-config', async () => {
 
     const result = await dialog.showSaveDialog(mainWindow, {
       title: '导出配置',
-      defaultPath: `哨兵配置_${new Date().toISOString().slice(0, 10)}.json`,
+      defaultPath: `哨兵助手配置_${new Date().toISOString().slice(0, 10)}.json`,
       filters: [{ name: 'JSON 配置文件', extensions: ['json'] }]
     });
 
@@ -849,25 +866,40 @@ ipcMain.handle('import-config', async () => {
 
     const filePath = result.filePaths[0];
     const raw = fs.readFileSync(filePath, 'utf-8');
-    const data = normalizeImportedConfig(JSON.parse(raw));
+    const data = JSON.parse(raw);
+
+    if (!data || typeof data !== 'object') {
+      return { success: false, error: '配置文件格式无效' };
+    }
 
     const config = loadConfig();
     let imported = 0;
 
-    if (data.blockedKeys) {
+    if (Array.isArray(data.blockedKeys)) {
       config.blockedKeys = data.blockedKeys;
       imported++;
     }
-    if (data.blockedCombos) {
+    if (Array.isArray(data.blockedCombos)) {
       config.blockedCombos = data.blockedCombos;
       imported++;
     }
-    if (data.userPresets) {
-      config.userPresets = data.userPresets;
+    if (Array.isArray(data.userPresets)) {
+      config.userPresets = data.userPresets.map(p => ({
+        id: p.id || `user_${crypto.randomUUID()}`,
+        name: p.name || '未命名预设',
+        description: p.description || '',
+        icon: p.icon || '🎮',
+        isUser: true,
+        processNames: p.processNames || [],
+        blockedKeys: p.blockedKeys || [],
+        blockedCombos: p.blockedCombos || []
+      }));
       imported++;
     }
-    if (typeof data.minimizeToTray === 'boolean') {
-      config.minimizeToTray = data.minimizeToTray;
+    if (data.settings && typeof data.settings === 'object') {
+      if (typeof data.settings.minimizeToTray === 'boolean') {
+        config.minimizeToTray = data.settings.minimizeToTray;
+      }
       imported++;
     }
 
@@ -1004,18 +1036,17 @@ ipcMain.handle('apply-preset', async (event, presetId) => {
 
 ipcMain.handle('set-blocked-keys', async (event, keys, draftSourcePreset) => {
   const config = loadConfig();
-  const normalizedKeys = normalizeBlockedKeys(keys);
-  config.blockedKeys = normalizedKeys;
+  config.blockedKeys = keys;
   config.currentPreset = null;
   config.draftSourcePreset = getPresetById(draftSourcePreset, config) ? draftSourcePreset : null;
   saveConfig(config);
-  setBlockedKeys(normalizedKeys);
+  setBlockedKeys(keys);
   currentPresetId = null;
   updateAutoModeTargets();
 
   await updateHookState();
 
-  return { success: true, keys: normalizedKeys, hookActive: getHookStatus().active };
+  return { success: true, hookActive: getHookStatus().active };
 });
 
 ipcMain.handle('set-blocked-combos', async (event, combos, draftSourcePreset) => {
@@ -1035,7 +1066,6 @@ ipcMain.handle('set-blocked-combos', async (event, combos, draftSourcePreset) =>
 });
 
 ipcMain.handle('toggle-auto-mode', async (event, enabled) => {
-  enabled = Boolean(enabled);
   const config = loadConfig();
   config.autoMode = enabled;
   autoModeEnabled = enabled;
@@ -1065,7 +1095,6 @@ ipcMain.handle('toggle-auto-mode', async (event, enabled) => {
 });
 
 ipcMain.handle('toggle-global-mode', async (event, enabled) => {
-  enabled = Boolean(enabled);
   const config = loadConfig();
   config.globalMode = enabled;
   globalModeEnabled = enabled;
@@ -1106,7 +1135,7 @@ ipcMain.handle('toggle-auto-start', async (event, enabled) => {
     saveConfig(config);
     return { success: true, autoStart: autoStartEnabled };
   } catch (error) {
-    const autoStartEnabled = await autoStart.isAutoStartEnabled(app);
+    const autoStartEnabled = await autoStart.isAutoStartEnabled();
     config.autoStart = autoStartEnabled;
     saveConfig(config);
     return {

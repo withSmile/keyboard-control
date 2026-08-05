@@ -1,4 +1,4 @@
-const { execFile } = require('child_process');
+const { exec } = require('child_process');
 
 let isDetecting = false;
 let detectInterval = null;
@@ -9,7 +9,7 @@ let targetProcesses = [];
 let checkIntervalMs = 3000;
 
 function setTargetProcesses(processNames) {
-  targetProcesses = [...new Set(processNames.map(name => String(name).toLowerCase()))];
+  targetProcesses = processNames.map(name => name.toLowerCase());
   if (currentGameProcess && !targetProcesses.includes(currentGameProcess)) {
     const exitedProcess = currentGameProcess;
     currentGameProcess = null;
@@ -31,13 +31,22 @@ function onGameExited(callback) {
 
 function getAllRunningProcesses() {
   return new Promise((resolve, reject) => {
-    execFile('tasklist.exe', ['/FO', 'CSV', '/NH'], { windowsHide: true }, (error, stdout) => {
+    exec('tasklist /FO CSV /NH', { windowsHide: true }, (error, stdout, stderr) => {
       if (error) {
         reject(error);
         return;
       }
 
-      const processSet = new Set(parseTasklistOutput(stdout));
+      const processSet = new Set();
+      stdout.split('\n').forEach(line => {
+        const match = line.match(/"([^"]+)"/);
+        if (match) {
+          const name = match[1];
+          if (name.toLowerCase().endsWith('.exe')) {
+            processSet.add(name);
+          }
+        }
+      });
 
       resolve(Array.from(processSet).sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase())));
     });
@@ -46,28 +55,31 @@ function getAllRunningProcesses() {
 
 function checkProcesses() {
   return new Promise((resolve, reject) => {
-    execFile('tasklist.exe', ['/FO', 'CSV', '/NH'], { windowsHide: true }, (error, stdout) => {
+    exec('tasklist /FO CSV /NH', { windowsHide: true }, (error, stdout, stderr) => {
       if (error) {
         reject(error);
         return;
       }
 
-      const foundProcess = findMatchingProcess(targetProcesses, parseTasklistOutput(stdout));
+      const runningProcesses = stdout.split('\n')
+        .map(line => {
+          const match = line.match(/"([^"]+)"/);
+          return match ? match[1].toLowerCase() : null;
+        })
+        .filter(Boolean);
+
+      // Games may append a launcher, anti-cheat, or build suffix to the
+      // configured executable name. Treat a matching executable prefix as
+      // the same target so entering fullscreen does not disable the hook.
+      const foundProcess = targetProcesses.find(target =>
+        runningProcesses.some(running =>
+          running === target || running.startsWith(target.replace(/\.exe$/, ''))
+        )
+      );
 
       resolve(foundProcess || null);
     });
   });
-}
-
-function parseTasklistOutput(stdout) {
-  return String(stdout || '').split(/\r?\n/)
-    .map(line => line.match(/^"([^"]+)"/u)?.[1] || null)
-    .filter(name => name && name.toLowerCase().endsWith('.exe'));
-}
-
-function findMatchingProcess(targets, runningProcesses) {
-  const running = new Set(runningProcesses.map(name => String(name).toLowerCase()));
-  return targets.find(target => running.has(String(target).toLowerCase())) || null;
 }
 
 async function checkOnce() {
@@ -137,7 +149,5 @@ module.exports = {
   stopDetection,
   getCurrentStatus,
   isGameRunning,
-  getAllRunningProcesses,
-  parseTasklistOutput,
-  findMatchingProcess
+  getAllRunningProcesses
 };

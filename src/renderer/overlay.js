@@ -51,16 +51,12 @@ window.electronAPI.onDailyPasswords(data => {
     '航天基地': '航天',
     '潮汐监狱': '监狱'
   };
-  passwordGrid.replaceChildren(...entries.map(item => {
-    const container = document.createElement('div');
-    const name = document.createElement('span');
-    const secret = document.createElement('strong');
-    container.className = 'password-item';
-    name.textContent = shortNames[item.mapName] || item.mapName;
-    secret.textContent = item.secret;
-    container.append(name, secret);
-    return container;
-  }));
+  passwordGrid.innerHTML = entries.map(item => `
+    <div class="password-item">
+      <span>${shortNames[item.mapName] || item.mapName}</span>
+      <strong>${item.secret}</strong>
+    </div>
+  `).join('');
 });
 
 window.electronAPI.onOverlayAppearance(appearance => {
