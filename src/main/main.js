@@ -13,6 +13,7 @@ const {
   onStatusChanged
 } = require('./keyboardHook');
 const autoStart = require('./autoStart');
+const { isStartupInvocation } = require('./launchMode');
 const { migrateToManualMode } = require('./interceptionMode');
 const { GAME_PRESETS, getAllPresets, getPreset } = require('../shared/gamePresets');
 const { getAllKeys, CATEGORIES, getKeyName } = require('../shared/keyCodes');
@@ -26,13 +27,14 @@ let currentPresetId = null;
 let inputDialogActive = false;
 let passwordRefreshTimer = null;
 let overlayEditMode = false;
-const isStartupLaunch = process.argv.includes('--startup');
-const hasSingleInstanceLock = app.requestSingleInstanceLock();
+const isStartupLaunch = isStartupInvocation(process.argv);
+const hasSingleInstanceLock = app.requestSingleInstanceLock({ startup: isStartupLaunch });
 
 if (!hasSingleInstanceLock) {
   app.quit();
 } else {
-  app.on('second-instance', () => {
+  app.on('second-instance', (event, commandLine, workingDirectory, additionalData) => {
+    if (additionalData?.startup || isStartupInvocation(commandLine)) return;
     if (!mainWindow || mainWindow.isDestroyed()) return;
     if (mainWindow.isMinimized()) mainWindow.restore();
     mainWindow.show();
@@ -649,7 +651,7 @@ app.whenReady().then(async () => {
   const savedKeys = config.blockedKeys || [];
   const savedCombos = config.blockedCombos || [];
 
-  if (config.autoStart) {
+  if (config.autoStart && !isStartupLaunch) {
     try {
       await setAutoStart(true);
     } catch (error) {
@@ -657,6 +659,9 @@ app.whenReady().then(async () => {
       saveConfig(config);
       console.error('恢复开机自启失败:', error);
     }
+  } else if (config.autoStart && !await autoStart.isAutoStartEnabled()) {
+    config.autoStart = false;
+    saveConfig(config);
   }
 
   if (savedKeys.length > 0) {
