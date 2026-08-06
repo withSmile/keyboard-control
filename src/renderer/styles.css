@@ -312,8 +312,8 @@ body::after {
 
 .mode-segmented {
   display: grid;
-  grid-template-columns: repeat(2, minmax(132px, 1fr));
-  min-width: 290px;
+  grid-template-columns: repeat(3, minmax(118px, 1fr));
+  min-width: 390px;
   border: 1px solid var(--border);
   background: var(--bg-tertiary);
 }

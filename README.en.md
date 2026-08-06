@@ -4,12 +4,12 @@
 
 Sentinel is a keyboard blocking tool specifically designed for Windows. Primarily targeting gamers, it blocks system-level shortcuts such as the `Win` key and `Alt+Tab`, preventing accidental presses from minimizing the game window or triggering operating system actions during gameplay.
 
-The program provides game presets and custom key rules. Interception is controlled explicitly with the Enable Interception and Disable Interception buttons; no game process detection is performed.
+The program provides game presets and custom key rules with three modes: Enable Interception, While Game Is Running, and Disable Interception. Game detection uses an exact executable-name match and releases interception when the game exits.
 
 ## Key Features
 
 - **🎮 Game Preset Support**: Includes optimized configurations for popular games (such as Delta Force), requiring no complex setup for one-click application.
-- **⚡ Manual Start and Stop**: Enable interception when needed and disable it immediately after playing, without relying on process detection.
+- **⚡ Three Interception Modes**: Keep interception always on, enable it only while a configured game process is running, or turn it off completely.
 - **🛡️ Combo Key Blocking**: Supports not only single-key blocking but also custom complex combination keys (supporting Ctrl, Alt, Shift, Win modifiers).
 - **🖥️ Visual Keyboard Layout**: Provides an intuitive graphical interface where blocked keys can be easily selected by clicking on the keyboard.
 - **🟢 Lightweight Tray Operation**: The program resides in the system tray, does not occupy taskbar space, has extremely low memory usage, and operates silently in the background.

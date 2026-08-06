@@ -1,14 +1,30 @@
-function migrateToManualMode(config = {}) {
+const VALID_MODES = new Set(['off', 'on', 'auto']);
+
+function normalizeInterceptionMode(config = {}) {
+  const mode = VALID_MODES.has(config.interceptionMode)
+    ? config.interceptionMode
+    : config.globalMode
+      ? 'on'
+      : 'off';
   const normalized = {
     ...config,
-    autoMode: false,
-    globalMode: Boolean(config.globalMode)
+    interceptionMode: mode,
+    autoMode: mode === 'auto',
+    globalMode: mode === 'on'
   };
 
   return {
     config: normalized,
-    changed: config.autoMode !== false || config.globalMode !== normalized.globalMode
+    changed: config.interceptionMode !== mode ||
+      config.autoMode !== normalized.autoMode ||
+      config.globalMode !== normalized.globalMode
   };
 }
 
-module.exports = { migrateToManualMode };
+function shouldActivateHook({ mode, inputDialogActive, gameRunning, hasBlocking }) {
+  if (inputDialogActive || !hasBlocking) return false;
+  if (mode === 'on') return true;
+  return mode === 'auto' && Boolean(gameRunning);
+}
+
+module.exports = { normalizeInterceptionMode, shouldActivateHook };

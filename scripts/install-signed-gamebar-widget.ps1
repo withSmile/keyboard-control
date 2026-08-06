@@ -12,7 +12,7 @@ $projectDir = Join-Path $projectRoot 'src\gamebar-widget'
 $buildScript = Join-Path $PSScriptRoot 'build-gamebar-widget.ps1'
 $releaseDir = Join-Path $projectRoot 'release-assets'
 $certificatePath = Join-Path $releaseDir 'KeyboardControl-GameBar.cer'
-$packagePath = Join-Path $releaseDir 'KeyboardControl.GameBarWidget_1.1.0.0_x64.msix'
+$packagePath = Join-Path $releaseDir 'KeyboardControl.GameBarWidget_1.2.0.0_x64.msix'
 $publisher = 'CN=KeyboardControl'
 
 function Find-WindowsSdkTool {

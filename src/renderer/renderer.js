@@ -2,8 +2,10 @@ let state = {
   blockedKeys: new Set(),
   blockedCombos: [],
   autoStart: false,
+  autoMode: false,
   globalMode: false,
   hookActive: false,
+  detectorStatus: { detecting: false, currentProcess: null, targetProcesses: [], lastError: null },
   overlayEnabled: true,
   overlayAlwaysOnTop: true,
   overlayAppearance: { lightness: 27, opacity: 78 },
@@ -98,8 +100,10 @@ async function loadConfig() {
   state.blockedKeys = new Set(config.blockedKeys);
   state.blockedCombos = config.blockedCombos || [];
   state.autoStart = config.autoStart;
+  state.autoMode = Boolean(config.autoMode);
   state.globalMode = config.globalMode || false;
   state.hookActive = Boolean(config.hookActive);
+  state.detectorStatus = config.detectorStatus || state.detectorStatus;
   state.overlayEnabled = config.overlayEnabled !== false;
   state.overlayAlwaysOnTop = config.overlayAlwaysOnTop !== false;
   state.overlayAppearance = config.overlayAppearance || state.overlayAppearance;
@@ -395,6 +399,8 @@ async function saveUserPreset(event) {
   }
 
   allPresets = result.presets;
+  state.detectorStatus = result.detectorStatus || state.detectorStatus;
+  state.hookActive = Boolean(result.hookActive);
   if (!editingPresetId) {
     state.currentPreset = result.preset.id;
     state.draftSourcePreset = null;
@@ -407,6 +413,7 @@ async function saveUserPreset(event) {
   updateKeyboardSelection();
   renderSelectedKeys();
   updateStatus();
+  updateInterceptStatus();
   updatePresetTag();
   showToast(wasEditing ? '用户预设已更新' : '用户预设已保存', 'success');
 }
@@ -515,12 +522,15 @@ async function confirmDeleteUserPreset() {
   state.draftSourcePreset = result.draftSourcePreset;
   state.blockedKeys = new Set(result.keys || []);
   state.blockedCombos = result.combos || [];
+  state.detectorStatus = result.detectorStatus || state.detectorStatus;
+  state.hookActive = Boolean(result.hookActive);
   renderPresets();
   renderKeys();
   updateKeyboardSelection();
   renderSelectedKeys();
   updatePresetTag();
   updateStatus();
+  updateInterceptStatus();
   showToast('用户预设已删除');
   requestAnimationFrame(() => {
     const remainingUserPresets = allPresets.filter(p => p.isUser);
@@ -542,12 +552,15 @@ async function applyPreset(presetId, options = {}) {
     state.blockedCombos = result.combos || [];
     state.currentPreset = result.preset.id;
     state.draftSourcePreset = null;
+    state.detectorStatus = result.detectorStatus || state.detectorStatus;
+    state.hookActive = Boolean(result.hookActive);
     updateSavedSnapshot();
     renderPresets();
     renderKeys();
     updateKeyboardSelection();
     renderSelectedKeys();
     updateStatus();
+    updateInterceptStatus();
     updatePresetTag();
     updatePresetActions();
     if (options.showToast !== false) showToast(`已应用「${result.preset.name}」预设`, 'success');
@@ -1084,6 +1097,15 @@ function updateStatus() {
   if (state.globalMode && state.hookActive && hasBlocking) {
     badge.classList.add('active');
     statusText.textContent = '拦截已开启';
+  } else if (state.autoMode && state.hookActive && hasBlocking) {
+    badge.classList.add('active');
+    statusText.textContent = '游戏中拦截';
+  } else if (state.autoMode && state.detectorStatus.currentProcess) {
+    statusText.textContent = '钩子未启动';
+  } else if (state.autoMode && state.detectorStatus.lastError) {
+    statusText.textContent = '检测失败';
+  } else if (state.autoMode) {
+    statusText.textContent = '等待游戏';
   } else if (state.globalMode && !state.hookActive) {
     statusText.textContent = '钩子未启动';
   } else if (state.globalMode) {
@@ -1094,7 +1116,9 @@ function updateStatus() {
 }
 
 function getCurrentMode() {
-  return state.globalMode ? 'on' : 'off';
+  if (state.globalMode) return 'on';
+  if (state.autoMode) return 'auto';
+  return 'off';
 }
 
 function updateModeSegmented() {
@@ -1116,6 +1140,25 @@ function updateInterceptStatus() {
     statusEl.classList.add('running');
     iconEl.textContent = '✓';
     textEl.textContent = '拦截已开启，当前规则立即生效';
+  } else if (state.autoMode && state.hookActive) {
+    statusEl.classList.add('running');
+    iconEl.textContent = '✓';
+    textEl.textContent = `已检测到 ${state.detectorStatus.currentProcess || '游戏'}，拦截生效中`;
+  } else if (state.autoMode && state.detectorStatus.currentProcess) {
+    statusEl.classList.remove('running');
+    iconEl.textContent = '!';
+    textEl.textContent = '已检测到游戏，但键盘钩子未启动';
+  } else if (state.autoMode) {
+    statusEl.classList.remove('running');
+    if (state.detectorStatus.lastError) {
+      iconEl.textContent = '!';
+      textEl.textContent = '游戏进程检测失败，当前不会拦截按键';
+    } else {
+      iconEl.textContent = '…';
+      textEl.textContent = state.detectorStatus.targetProcesses?.length
+        ? '等待预设游戏进程，当前不会拦截按键'
+        : '当前预设未配置游戏进程，自动拦截不会启动';
+    }
   } else if (state.globalMode) {
     statusEl.classList.remove('running');
     iconEl.textContent = '!';
@@ -1130,6 +1173,18 @@ function updateInterceptStatus() {
 function setupStatusListeners() {
   window.electronAPI.onHookStatusChanged((status) => {
     state.hookActive = Boolean(status?.active);
+    updateStatus();
+    updateInterceptStatus();
+  });
+  window.electronAPI.onGameDetected((processName) => {
+    state.detectorStatus = { ...state.detectorStatus, detecting: true, currentProcess: processName };
+    showToast(`检测到游戏：${processName}，按键拦截已启用`, 'success');
+    updateStatus();
+    updateInterceptStatus();
+  });
+  window.electronAPI.onGameExited(() => {
+    state.detectorStatus = { ...state.detectorStatus, currentProcess: null };
+    showToast('游戏已退出，按键拦截已解除', 'success');
     updateStatus();
     updateInterceptStatus();
   });
@@ -1222,11 +1277,22 @@ function bindEvents() {
     });
 
     try {
-      const result = await window.electronAPI.toggleGlobalMode(newMode === 'on');
+      let result;
+      if (newMode === 'auto') {
+        result = await window.electronAPI.toggleAutoMode(true);
+      } else if (newMode === 'on') {
+        result = await window.electronAPI.toggleGlobalMode(true);
+      } else if (currentMode === 'auto') {
+        result = await window.electronAPI.toggleAutoMode(false);
+      } else {
+        result = await window.electronAPI.toggleGlobalMode(false);
+      }
 
       if (result) {
         state.globalMode = result.globalMode;
+        state.autoMode = result.autoMode;
         state.hookActive = Boolean(result.hookActive);
+        state.detectorStatus = result.detectorStatus || state.detectorStatus;
         updateInterceptStatus();
         updateStatus();
         updateModeSegmented();
@@ -1236,6 +1302,18 @@ function bindEvents() {
             showToast('拦截已开启，但键盘钩子安装失败。请检查运行权限后重试。', 'error');
           } else {
             showToast('按键拦截已开启', 'success');
+          }
+        } else if (newMode === 'auto') {
+          if (state.detectorStatus.lastError) {
+            showToast('游戏进程检测失败，已保持按键不拦截。请检查运行权限后重试。', 'error');
+          } else if (!state.detectorStatus.targetProcesses?.length) {
+            showToast('当前预设未配置游戏进程，请选择游戏预设或在自定义预设中填写进程名', 'warning');
+          } else if (state.detectorStatus.currentProcess && !result.hookActive) {
+            showToast('已检测到游戏，但键盘钩子安装失败。请检查运行权限后重试。', 'error');
+          } else if (state.detectorStatus.currentProcess) {
+            showToast('已检测到游戏，按键拦截已开启', 'success');
+          } else {
+            showToast('游戏运行时模式已开启，当前等待游戏进程', 'success');
           }
         } else {
           showToast('按键拦截已关闭', 'success');

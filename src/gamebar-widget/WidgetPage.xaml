@@ -6,8 +6,8 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     mc:Ignorable="d">
 
-    <Grid Background="Transparent" Padding="3">
-        <Border Background="#E61B221C" BorderBrush="#33FFFFFF" BorderThickness="1" CornerRadius="5" Padding="12,7,10,8">
+    <Grid Background="Transparent" Padding="2">
+        <Border x:Name="SurfaceBorder" Background="#B81B221C" BorderBrush="#33FFFFFF" BorderThickness="1" CornerRadius="5" Padding="8,5,7,6">
             <Grid>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
@@ -18,19 +18,42 @@
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
                     <Ellipse Width="4" Height="4" Fill="#FFFB7A1B" VerticalAlignment="Center" Margin="0,0,6,0" />
-                    <TextBlock Grid.Column="1" Text="今日密码" Foreground="#FFDCE3DD" FontFamily="Microsoft YaHei" FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center" />
-                    <TextBlock Grid.Column="2" x:Name="ClockText" Text="--:--:--" Foreground="#FFF5F8F5" FontFamily="Bahnschrift" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center" Margin="7,0,0,0" />
+                    <TextBlock Grid.Column="1" Text="今日密码" Foreground="#FFDCE3DD" FontFamily="Microsoft YaHei" FontSize="10" FontWeight="SemiBold" VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="2" x:Name="ClockText" Text="--:--:--" Foreground="#FFF5F8F5" FontFamily="Bahnschrift" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" Margin="6,0,0,0" />
                     <StackPanel Grid.Column="3" HorizontalAlignment="Right" VerticalAlignment="Center">
-                        <TextBlock x:Name="DateText" Text="----年--月--日 星期-" Foreground="#FFABB6AD" FontFamily="Microsoft YaHei" FontSize="8" HorizontalAlignment="Right" />
-                        <TextBlock x:Name="ConnectionText" Text="等待主程序" Foreground="#FFC27943" FontFamily="Microsoft YaHei" FontSize="8" HorizontalAlignment="Right" Margin="0,1,0,0" />
+                        <TextBlock x:Name="DateText" Text="----年--月--日 星期-" Foreground="#FFABB6AD" FontFamily="Microsoft YaHei" FontSize="7" HorizontalAlignment="Right" />
+                        <TextBlock x:Name="ConnectionText" Text="等待主程序" Foreground="#FFC27943" FontFamily="Microsoft YaHei" FontSize="7" HorizontalAlignment="Right" Margin="0,1,0,0" />
                     </StackPanel>
+                    <Button Grid.Column="4" x:Name="SettingsButton" Content="&#xE713;" FontFamily="Segoe MDL2 Assets" FontSize="11" Width="22" Height="22" Padding="0" Margin="5,0,0,0" Background="Transparent" BorderBrush="Transparent" Foreground="#FFABB6AD" ToolTipService.ToolTip="小组件外观设置" Click="OpenSettings_Click">
+                        <Button.Flyout>
+                            <Flyout Placement="BottomEdgeAlignedRight">
+                                <StackPanel Width="220" Spacing="6">
+                                    <TextBlock Text="小组件外观" FontSize="12" FontWeight="SemiBold" />
+                                    <TextBlock Text="背景透明度" FontSize="10" />
+                                    <Slider x:Name="OpacitySlider" Minimum="20" Maximum="95" Value="72" StepFrequency="1" ValueChanged="OpacitySlider_ValueChanged" />
+                                    <TextBlock x:Name="OpacityValueText" Text="72%" FontSize="9" Opacity="0.7" />
+                                    <ToggleSwitch x:Name="AutoFontToggle" Header="字体自适应" IsOn="True" Toggled="AutoFontToggle_Toggled" />
+                                    <TextBlock Text="手动字号" FontSize="10" />
+                                    <Slider x:Name="FontSizeSlider" Minimum="10" Maximum="22" Value="14" StepFrequency="1" ValueChanged="FontSizeSlider_ValueChanged" />
+                                    <ComboBox x:Name="FontColorComboBox" Header="字体颜色" SelectedIndex="0" SelectionChanged="FontColorComboBox_SelectionChanged">
+                                        <ComboBoxItem Content="白色" Tag="white" />
+                                        <ComboBoxItem Content="薄荷绿" Tag="mint" />
+                                        <ComboBoxItem Content="浅蓝" Tag="blue" />
+                                        <ComboBoxItem Content="暖黄" Tag="yellow" />
+                                        <ComboBoxItem Content="浅粉" Tag="pink" />
+                                    </ComboBox>
+                                </StackPanel>
+                            </Flyout>
+                        </Button.Flyout>
+                    </Button>
                 </Grid>
 
-                <Grid Grid.Row="1" x:Name="PasswordsPanel" Margin="0,6,0,0">
+                <Grid Grid.Row="1" x:Name="PasswordsPanel" Margin="0,4,0,0">
                     <ItemsControl x:Name="PasswordsList">
                         <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate>
@@ -39,11 +62,11 @@
                         </ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
-                                <Border Width="{Binding ItemWidth}" Margin="{Binding ItemMargin}" Padding="2,4,2,3" Background="#09FFFFFF" BorderBrush="#1CFFFFFF" BorderThickness="1" CornerRadius="3">
+                                <Border Width="{Binding ItemWidth}" Margin="{Binding ItemMargin}" Padding="2,2,2,2" Background="#09FFFFFF" BorderBrush="#1CFFFFFF" BorderThickness="1" CornerRadius="3">
                                     <StackPanel HorizontalAlignment="Center">
                                         <Border Height="1" Background="#75FB7A1B" HorizontalAlignment="Stretch" Margin="-2,-4,-2,3" />
-                                        <TextBlock Text="{Binding DisplayName}" Foreground="#FFABB6AD" FontFamily="Microsoft YaHei" FontSize="8" TextTrimming="CharacterEllipsis" HorizontalAlignment="Center" />
-                                        <TextBlock Text="{Binding Secret}" Foreground="#FFF5F8F5" FontFamily="Bahnschrift" FontSize="14" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,1,0,0" />
+                                        <TextBlock Text="{Binding DisplayName}" Foreground="#FFABB6AD" FontFamily="Microsoft YaHei" FontSize="{Binding NameFontSize}" TextTrimming="CharacterEllipsis" HorizontalAlignment="Center" />
+                                        <TextBlock Text="{Binding Secret}" Foreground="{Binding TextBrush}" FontFamily="Bahnschrift" FontSize="{Binding SecretFontSize}" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,1,0,0" />
                                     </StackPanel>
                                 </Border>
                             </DataTemplate>

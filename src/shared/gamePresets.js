@@ -57,7 +57,7 @@ const GAME_PRESETS = {
     name: 'MOBA竞技通用',
     icon: '⚔️',
     description: '适用于英雄联盟等MOBA竞技游戏',
-    processNames: ['LeagueClient.exe', 'League of Legends.exe'],
+    processNames: ['League of Legends.exe'],
     blockedKeys: [
       0x5B,
       0x5C,
