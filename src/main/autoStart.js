@@ -1,6 +1,8 @@
 const { execFile } = require('child_process');
 
 const TASK_NAME = 'SentinelAssistant_AutoStart';
+const RUN_KEY = 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run';
+const LEGACY_RUN_VALUES = ['electron.app.Electron', 'SentinelAssistant'];
 
 function runSchtasks(args) {
   return new Promise((resolve, reject) => {
@@ -13,6 +15,46 @@ function runSchtasks(args) {
       resolve(String(stdout || '').trim());
     });
   });
+}
+
+function runReg(args) {
+  return new Promise((resolve, reject) => {
+    execFile('reg.exe', args, { windowsHide: true }, (error, stdout, stderr) => {
+      if (error) {
+        error.details = String(stderr || stdout || '').trim();
+        reject(error);
+        return;
+      }
+      resolve(String(stdout || '').trim());
+    });
+  });
+}
+
+function shouldRemoveLegacyRunValue(name, command) {
+  const normalized = String(command || '').toLowerCase();
+  if (name === 'SentinelAssistant') {
+    return normalized.includes('sentinelassistant') || normalized.includes('哨兵助手.exe');
+  }
+  if (name === 'electron.app.Electron') {
+    return normalized.includes('\\keyboard-control\\') || normalized.includes('\\trae_key\\');
+  }
+  return false;
+}
+
+async function removeLegacyRunRegistrations() {
+  const removed = [];
+  for (const name of LEGACY_RUN_VALUES) {
+    let command;
+    try {
+      command = await runReg(['query', RUN_KEY, '/v', name]);
+    } catch {
+      continue;
+    }
+    if (!shouldRemoveLegacyRunValue(name, command)) continue;
+    await runReg(['delete', RUN_KEY, '/v', name, '/f']);
+    removed.push(name);
+  }
+  return removed;
 }
 
 function getLaunchPath() {
@@ -61,6 +103,8 @@ async function disableAutoStart() {
 module.exports = {
   TASK_NAME,
   getLaunchPath,
+  shouldRemoveLegacyRunValue,
+  removeLegacyRunRegistrations,
   isAutoStartEnabled,
   enableAutoStart,
   disableAutoStart

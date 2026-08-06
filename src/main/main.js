@@ -482,6 +482,7 @@ function createTray() {
 async function setAutoStart(enable) {
   // Remove the legacy Run-key registration. Elevated apps need Task Scheduler
   // to start reliably at logon without an interactive UAC prompt.
+  await autoStart.removeLegacyRunRegistrations();
   app.setLoginItemSettings({
     openAtLogin: false,
     path: process.execPath
@@ -598,6 +599,11 @@ async function updateHookState() {
 
 app.whenReady().then(async () => {
   if (!hasSingleInstanceLock) return;
+  try {
+    await autoStart.removeLegacyRunRegistrations();
+  } catch (error) {
+    console.warn('清理旧开机启动项失败:', error.message);
+  }
   createWindow();
   onStatusChanged(status => {
     if (mainWindow && !mainWindow.isDestroyed()) {

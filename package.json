@@ -1,6 +1,6 @@
 {
   "name": "keyboard-control",
-  "version": "1.6.3",
+  "version": "1.6.4",
   "description": "哨兵 - 游戏按键屏蔽防误触工具",
   "main": "src/main/main.js",
   "scripts": {
