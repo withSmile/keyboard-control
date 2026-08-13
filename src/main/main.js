@@ -259,11 +259,11 @@ function getOverlayContext(config = loadConfig()) {
 function resizeOverlayForContext(showPasswords) {
   if (!overlayWindow || overlayWindow.isDestroyed()) return;
   const bounds = overlayWindow.getBounds();
-  const targetHeight = (showPasswords ? 140 : 72) + (overlayEditMode ? 32 : 0);
+  const targetHeight = (showPasswords ? 170 : 72) + (overlayEditMode ? 32 : 0);
   if (bounds.height === targetHeight) return;
   const displayArea = screen.getDisplayMatching(bounds).workArea;
   const y = Math.min(bounds.y, displayArea.y + displayArea.height - targetHeight);
-  overlayWindow.setBounds({ x: bounds.x, y, width: 390, height: targetHeight }, true);
+  overlayWindow.setBounds({ x: bounds.x, y, width: 420, height: targetHeight }, true);
 }
 
 function sendOverlayContext() {

@@ -30,7 +30,6 @@ body {
 
 .password-panel {
   position: relative;
-  height: 99px;
   overflow: hidden;
   padding: 10px 12px 11px 15px;
   border: 1px solid var(--line);
@@ -126,16 +125,16 @@ body {
 
 .password-grid {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 5px;
-  margin-top: 9px;
+  grid-template-columns: repeat(auto-fill, minmax(60px, 1fr));
+  gap: 4px;
+  margin-top: 8px;
 }
 
 .password-item {
   display: grid;
   min-width: 0;
   gap: 2px;
-  padding: 5px 3px 4px;
+  padding: 4px 2px 3px;
   border: 1px solid rgba(255, 255, 255, 0.07);
   border-top-color: rgba(249, 115, 22, 0.46);
   border-radius: 3px;
@@ -153,7 +152,7 @@ body {
 
 .password-item strong {
   color: #f5f8f5;
-  font-size: 16px;
+  font-size: 15px;
   font-weight: 600;
   line-height: 1;
 }
