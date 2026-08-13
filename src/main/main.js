@@ -141,6 +141,12 @@ function getLocalDateKey(date = new Date()) {
   return `${year}-${month}-${day}`;
 }
 
+function getMsUntilNextMidnight(now = new Date()) {
+  const next = new Date(now);
+  next.setHours(24, 0, 5, 0);
+  return next.getTime() - now.getTime();
+}
+
 function extractPasswordEntries(value) {
   const entries = [];
   const visit = node => {
@@ -281,8 +287,10 @@ function sendOverlayContext() {
 async function refreshDailyPasswords() {
   clearTimeout(passwordRefreshTimer);
   const date = getLocalDateKey();
-  const entries = await requestDailyPasswords();
   const config = loadConfig();
+  const cachedDate = config.dailyPasswords?.date;
+  const dateChanged = cachedDate && cachedDate !== date;
+  const entries = await requestDailyPasswords();
   let data;
 
   if (entries.length > 0) {
@@ -296,7 +304,10 @@ async function refreshDailyPasswords() {
   }
 
   sendDailyPasswords(data);
-  passwordRefreshTimer = setTimeout(refreshDailyPasswords, entries.length > 0 ? 60 * 60 * 1000 : 10 * 60 * 1000);
+  const pollDelay = entries.length > 0 ? 60 * 60 * 1000 : 10 * 60 * 1000;
+  const midnightDelay = getMsUntilNextMidnight();
+  const nextDelay = Math.min(pollDelay, midnightDelay, dateChanged ? 10 * 1000 : pollDelay);
+  passwordRefreshTimer = setTimeout(refreshDailyPasswords, nextDelay);
   return data;
 }
 
