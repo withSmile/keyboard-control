@@ -1,0 +1,9 @@
+[0:v]scale=1600:1130:force_original_aspect_ratio=decrease,pad=1600:1130:(ow-iw)/2:(oh-ih)/2:color=#07100b,unsharp=5:5:0.7:5:5:0.0,drawbox=x=0:y=0:w=iw:h=165:color=#07100b@0.78:t=fill,fade=t=in:st=0:d=0.45,fade=t=out:st=7.55:d=0.45[v0];
+[1:v]scale=1600:1130:force_original_aspect_ratio=decrease,pad=1600:1130:(ow-iw)/2:(oh-ih)/2:color=#07100b,unsharp=5:5:0.7:5:5:0.0,drawbox=x=0:y=0:w=iw:h=165:color=#07100b@0.78:t=fill,fade=t=in:st=0:d=0.45,fade=t=out:st=7.55:d=0.45[v1];
+[2:v]scale=1600:1130:force_original_aspect_ratio=decrease,pad=1600:1130:(ow-iw)/2:(oh-ih)/2:color=#07100b,unsharp=5:5:0.7:5:5:0.0,drawbox=x=0:y=0:w=iw:h=165:color=#07100b@0.78:t=fill,fade=t=in:st=0:d=0.45,fade=t=out:st=7.55:d=0.45[v2];
+[v0][v1][v2]concat=n=3:v=1:a=0,subtitles=user-images-video.ass[outv];
+sine=frequency=220:sample_rate=48000:duration=24,volume=0.045[a0];
+sine=frequency=277.18:sample_rate=48000:duration=24,volume=0.035[a1];
+sine=frequency=329.63:sample_rate=48000:duration=24,volume=0.025[a2];
+aevalsrc=0.08*exp(-mod(t\,1)*9)*sin(2*PI*78*t):s=48000:d=24[a3];
+[a0][a1][a2][a3]amix=inputs=4:duration=longest,lowpass=f=3200,afade=t=in:st=0:d=1,afade=t=out:st=21:d=3,volume=0.65[aout]

@@ -1,0 +1,19 @@
+[Script Info]
+ScriptType: v4.00+
+PlayResX: 1920
+PlayResY: 1080
+ScaledBorderAndShadow: yes
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Brand,Microsoft YaHei UI,92,&H00FFFFFF,&H000000FF,&H0010150F,&H00000000,-1,0,0,0,100,100,0,0,1,4,1,7,100,80,285,1
+Style: Hook,Microsoft YaHei UI,48,&H0037D4FF,&H000000FF,&H0010150F,&H00000000,-1,0,0,0,100,100,0,0,1,3,1,7,105,80,435,1
+Style: Point,Microsoft YaHei UI,32,&H00E5EEE8,&H000000FF,&H0010150F,&H00000000,0,0,0,0,100,100,0,0,1,2,1,7,110,80,555,1
+Style: Version,Microsoft YaHei UI,26,&H00C3CBC5,&H000000FF,&H0010150F,&H00000000,0,0,0,0,100,100,0,0,1,2,1,7,110,80,735,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:00.00,0:00:05.00,Brand,,0,0,0,,哨兵助手
+Dialogue: 0,0:00:00.00,0:00:05.00,Hook,,0,0,0,,游戏按键防误触
+Dialogue: 0,0:00:00.00,0:00:05.00,Point,,0,0,0,,自动识别游戏\N可视化按键配置\N单键 / 组合键屏蔽
+Dialogue: 0,0:00:00.00,0:00:05.00,Version,,0,0,0,,Windows 10/11 · v1.4.0

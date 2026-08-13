@@ -1,0 +1,3 @@
+color=c=#09120d:s=1920x1080:d=1[base];
+[0:v]scale=1260:920:force_original_aspect_ratio=decrease,drawbox=x=0:y=0:w=iw:h=ih:color=#f28c28:t=4[app];
+[base][app]overlay=x=620:y=(H-h)/2,subtitles=cover-title.ass[out]

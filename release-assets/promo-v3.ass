@@ -1,0 +1,35 @@
+[Script Info]
+ScriptType: v4.00+
+PlayResX: 1920
+PlayResY: 1080
+ScaledBorderAndShadow: yes
+WrapStyle: 2
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+; Title: 底部居中(Alignment=2),白字粗体,带描边
+Style: Title,Microsoft YaHei UI,46,&H00FFFFFF,&H000000FF,&H00000000,&H99000000,-1,0,0,0,100,100,0,0,1,2,1,2,120,120,50,1
+; Sub: Title 下方,小一号,灰绿
+Style: Sub,Microsoft YaHei UI,28,&H00E8F5EA,&H000000FF,&H00000000,&H99000000,0,0,0,0,100,100,0,0,1,1,1,2,120,120,18,1
+; Tag: 左上角小标签(不遮挡,角落)
+Style: Tag,Microsoft YaHei UI,24,&H00FB7A1B,&H000000FF,&H00000000,&H80000000,-1,0,0,0,100,100,0,0,1,2,1,7,30,0,30,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+; ===== 片头 0-15s (仅左上角标签,画面是AI片头不遮挡) =====
+Dialogue: 0,0:00:00.00,0:00:15.00,Tag,,0,0,0,,哨兵 v1.6.8
+; ===== demo 15-39s (底部字幕) =====
+Dialogue: 0,0:00:15.00,0:00:24.00,Title,,0,0,0,,游戏防误触
+Dialogue: 0,0:00:15.00,0:00:24.00,Sub,,0,0,0,,屏蔽 Win / Alt+Tab 等系统快捷键 · 激战不再掉窗口
+Dialogue: 0,0:00:24.00,0:00:39.00,Title,,0,0,0,,三种拦截模式
+Dialogue: 0,0:00:24.00,0:00:39.00,Sub,,0,0,0,,始终拦截 · 游戏运行时自动启停 · 关闭拦截
+; ===== 截图轮播 39-62s =====
+Dialogue: 0,0:00:39.00,0:00:46.00,Title,,0,0,0,,可视化按键配置
+Dialogue: 0,0:00:39.00,0:00:46.00,Sub,,0,0,0,,点击键盘选键 · 单键与组合键自由配置
+Dialogue: 0,0:00:46.00,0:00:53.00,Title,,0,0,0,,游戏预设一键应用
+Dialogue: 0,0:00:46.00,0:00:53.00,Sub,,0,0,0,,内置三角洲行动等热门游戏优化配置
+Dialogue: 0,0:00:53.00,0:01:02.00,Title,,0,0,0,,Game Bar 今日密码小组件
+Dialogue: 0,0:00:53.00,0:01:02.00,Sub,,0,0,0,,6 张地图密码实时同步 · 含 AZ3 核电站
+; ===== 结尾 62-72s =====
+Dialogue: 0,0:01:02.00,0:01:12.00,Title,,0,0,0,,哨兵助手
+Dialogue: 0,0:01:02.00,0:01:12.00,Sub,,0,0,0,,Windows 10/11 x64 · 本地运行 · 不记录按键内容

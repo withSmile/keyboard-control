@@ -1,0 +1,10 @@
+[0:v]scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,gblur=sigma=28,eq=brightness=-0.28[bg0];
+[0:v]scale=1720:920:force_original_aspect_ratio=decrease[fg0];
+[bg0][fg0]overlay=(W-w)/2:(H-h)/2+45,setsar=1,fade=t=in:st=0:d=0.5,fade=t=out:st=7.5:d=0.5[v0];
+[1:v]scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,gblur=sigma=28,eq=brightness=-0.28[bg1];
+[1:v]scale=1720:920:force_original_aspect_ratio=decrease[fg1];
+[bg1][fg1]overlay=(W-w)/2:(H-h)/2+45,setsar=1,fade=t=in:st=0:d=0.5,fade=t=out:st=7.5:d=0.5[v1];
+[2:v]scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,gblur=sigma=28,eq=brightness=-0.28[bg2];
+[2:v]scale=1720:920:force_original_aspect_ratio=decrease[fg2];
+[bg2][fg2]overlay=(W-w)/2:(H-h)/2+45,setsar=1,fade=t=in:st=0:d=0.5,fade=t=out:st=7.5:d=0.5[v2];
+[v0][v1][v2]concat=n=3:v=1:a=0,subtitles=promo.ass[outv]
