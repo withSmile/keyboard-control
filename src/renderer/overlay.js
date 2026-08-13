@@ -49,7 +49,8 @@ window.electronAPI.onDailyPasswords(data => {
     '长弓溪谷': '溪谷',
     '巴克什': '巴克什',
     '航天基地': '航天',
-    '潮汐监狱': '监狱'
+    '潮汐监狱': '监狱',
+    'AZ3': 'AZ3'
   };
   passwordGrid.innerHTML = entries.map(item => `
     <div class="password-item">

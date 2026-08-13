@@ -46,11 +46,9 @@ if (!hasSingleInstanceLock) {
 }
 
 const PASSWORD_SOURCES = [
-  'https://huodong2.4399.com/gameboxtools/sjzmrmm/api/password.php',
-  'https://api.suyanw.cn/api/delta_mima.php?type=json',
-  'https://api.suyanw.cn/api/delta_mima2.php?type=text'
+  'https://huodong2.4399.com/gameboxtools/sjzmrmm/api/password.php'
 ];
-const PASSWORD_MAPS = ['零号大坝', '长弓溪谷', '巴克什', '航天基地', '潮汐监狱'];
+const PASSWORD_MAPS = ['零号大坝', '长弓溪谷', '巴克什', '航天基地', '潮汐监狱', 'AZ3'];
 
 function getConfigPath() {
   return path.join(app.getPath('userData'), 'config.json');

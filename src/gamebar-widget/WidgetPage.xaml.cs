@@ -152,6 +152,7 @@ namespace KeyboardControl.GameBarWidget
                 case "长弓溪谷": return "溪谷";
                 case "航天基地": return "航天";
                 case "潮汐监狱": return "监狱";
+                case "AZ3": return "AZ3";
                 default: return mapName;
             }
         }
