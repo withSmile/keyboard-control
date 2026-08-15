@@ -49,7 +49,18 @@ try {
     },
     onGameExited: (callback) => {
       ipcRenderer.on('game-exited', (event, processName) => callback(processName));
-    }
+    },
+
+    // ===== 改枪码模块 API =====
+    getAllGunCodes: () => ipcRenderer.invoke('get-all-gun-codes'),
+    getGunCodeCategories: () => ipcRenderer.invoke('get-gun-code-categories'),
+    getGunCodesByCategory: (categoryId) => ipcRenderer.invoke('get-gun-codes-by-category', categoryId),
+    getGunCodesByWeapon: (weaponName) => ipcRenderer.invoke('get-gun-codes-by-weapon', weaponName),
+    getGunCodesByStreamer: (streamerName) => ipcRenderer.invoke('get-gun-codes-by-streamer', streamerName),
+    searchGunCodes: (keyword) => ipcRenderer.invoke('search-gun-codes', keyword),
+    getWeaponList: () => ipcRenderer.invoke('get-weapon-list'),
+    getStreamerList: () => ipcRenderer.invoke('get-streamer-list'),
+    getPlatformNames: () => ipcRenderer.invoke('get-platform-names')
   });
 
   console.log('electronAPI已暴露到window');

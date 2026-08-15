@@ -15,7 +15,17 @@ let state = {
   draftSourcePreset: null,
   currentCategory: '全部',
   searchQuery: '',
-  presetSearchQuery: ''
+  presetSearchQuery: '',
+  // 改枪码模块状态
+  gunCodes: [],
+  gunCodeCategories: [],
+  weaponList: [],
+  streamerList: [],
+  platformNames: {},
+  gunCodeCurrentCategory: 'all',
+  gunCodeSearchQuery: '',
+  gunCodeWeaponFilter: '',
+  gunCodeStreamerFilter: ''
 };
 
 let allKeys = [];
@@ -72,6 +82,14 @@ document.addEventListener('DOMContentLoaded', async () => {
     numpadLayout = await window.electronAPI.getKeyboardLayout('numpad');
     console.log('小键盘布局:', numpadLayout.length, '行');
 
+    // 加载改枪码模块数据
+    state.gunCodes = await window.electronAPI.getAllGunCodes();
+    state.gunCodeCategories = await window.electronAPI.getGunCodeCategories();
+    state.weaponList = await window.electronAPI.getWeaponList();
+    state.streamerList = await window.electronAPI.getStreamerList();
+    state.platformNames = await window.electronAPI.getPlatformNames();
+    console.log('改枪码加载:', state.gunCodes.length, '条');
+
     await loadConfig();
     console.log('配置加载完成');
     setupTabs();
@@ -84,6 +102,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     updateStatus();
     bindEvents();
     setupStatusListeners();
+    // 初始化改枪码模块
+    initGunCodesModule();
     console.log('初始化完成');
   } catch (error) {
     console.error('初始化失败:', error);
@@ -1530,5 +1550,325 @@ function bindEvents() {
     document.getElementById('clearConfigConfirmBtn').disabled = false;
   });
 
+  // ===== 改枪码模块事件绑定 =====
+  const gunCodeSearchInput = document.getElementById('gunCodeSearchInput');
+  if (gunCodeSearchInput) {
+    const handleGunCodeSearch = debounce((e) => {
+      state.gunCodeSearchQuery = e.target.value;
+      renderGunCodes();
+    }, 200);
+    gunCodeSearchInput.addEventListener('input', handleGunCodeSearch);
+  }
+
+  const weaponFilterSelect = document.getElementById('weaponFilterSelect');
+  if (weaponFilterSelect) {
+    weaponFilterSelect.addEventListener('change', (e) => {
+      state.gunCodeWeaponFilter = e.target.value;
+      renderGunCodes();
+    });
+  }
+
+  const streamerFilterSelect = document.getElementById('streamerFilterSelect');
+  if (streamerFilterSelect) {
+    streamerFilterSelect.addEventListener('change', (e) => {
+      state.gunCodeStreamerFilter = e.target.value;
+      renderGunCodes();
+    });
+  }
+
   updatePresetTag();
+
+  // ===== 外链跳转兜底（document级 useCapture 事件委托）—— 4 层兜底保证任意链接都能跳 =====
+  (function bindExternalLinksFallback() {
+    // 兜底URL字典：如果DOM属性全丢了，根据链接内文本反查真实跳转目标
+    const FALLBACK_URLS = {
+      '外设编号数据库': 'https://sjz.upx8.com/gqm.html',
+      'sjz.upx8': 'https://sjz.upx8.com/gqm.html',
+      'sjz': 'https://sjz.upx8.com/gqm.html',
+      'deltagamehub': 'https://deltagamehub.com/weapons/build-codes',
+      'delta': 'https://deltagamehub.com/weapons/build-codes'
+    };
+
+    // 统一的开新标签函数——用<a>+MouseEvent绕开Chrome弹窗拦截（window.open会被挡第二个）
+    function openInNewTab(url) {
+      if (!url || typeof url !== 'string') return;
+      // Electron 优先：shell.openExternal 不会被任何弹窗拦截
+      if (window.electronAPI && typeof window.electronAPI.openExternalLink === 'function') {
+        try { window.electronAPI.openExternalLink(url); return; } catch (_) {}
+      }
+      try {
+        const a = document.createElement('a');
+        a.href = url;
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
+        a.style.display = 'none';
+        document.body.appendChild(a);
+        const clickEvt = new MouseEvent('click', {
+          bubbles: true, cancelable: true, view: window,
+          button: 0, ctrlKey: false, metaKey: false, shiftKey: false
+        });
+        a.dispatchEvent(clickEvt);
+        setTimeout(() => { if (a.parentNode) a.parentNode.removeChild(a); }, 100);
+        // 最后兜底
+        if (clickEvt.defaultPrevented) return;
+        setTimeout(() => { try { location.href = url; } catch (__) {} }, 0);
+      } catch (_) {
+        try { location.href = url; } catch (__) {}
+      }
+    }
+
+    function resolveUrl(linkEl) {
+      let url = (linkEl && linkEl.dataset && linkEl.dataset.externalLink) || (linkEl && linkEl.getAttribute && linkEl.getAttribute('href'));
+      if (url && /^https?:/i.test(url)) return url;
+      // 兜底：根据链接内文本查 FALLBACK_URLS
+      const text = (linkEl ? (linkEl.innerText || linkEl.textContent || '') : '').toLowerCase();
+      for (const key in FALLBACK_URLS) {
+        if (text.indexOf(key.toLowerCase()) !== -1) return FALLBACK_URLS[key];
+      }
+      return null;
+    }
+
+    document.addEventListener('click', (ev) => {
+      if (!ev || !ev.target) return;
+      // 1. 命中.source-link 或 a[data-external-link]
+      const linkEl = ev.target.closest && ev.target.closest('.source-link, a.source-link, [data-external-link], a[href^="http"]');
+      if (!linkEl) return;
+      // 必须是外链（http/https），或者是我们标记的source-link容器
+      const url = resolveUrl(linkEl);
+      if (!url) return;
+      // 2. 阻止所有默认行为和冒泡，交给我们自己处理（确保一致）
+      ev.preventDefault();
+      try { ev.stopImmediatePropagation(); } catch (_) {}
+      try { ev.stopPropagation(); } catch (_) {}
+      // 3. 统一跳转
+      openInNewTab(url);
+    }, true); // useCapture：最优先捕获，不被页面内 stopPropagation 阻止
+
+    // 4. 兜底：直接替换 HTML 内联 onclick 的调用（防止 __openExternalLink 未定义报错）
+    try {
+      if (typeof window.__openExternalLink !== 'function') {
+        window.__openExternalLink = function (url, eventOrIgnored) {
+          try { if (eventOrIgnored && eventOrIgnored.preventDefault) eventOrIgnored.preventDefault(); } catch (_) {}
+          openInNewTab(url);
+        };
+      }
+    } catch (_) {}
+  })();
+}
+
+// ================= 改枪码模块 =================
+
+function initGunCodesModule() {
+  renderGunCodeStats();
+  renderGunCodeCategories();
+  renderGunCodeFilters();
+  renderGunCodes();
+}
+
+function renderGunCodeStats() {
+  const totalCodes = state.gunCodes.length;
+  const totalWeapons = new Set(state.gunCodes.map(c => c.weapon)).size;
+  const totalStreamers = new Set(state.gunCodes.map(c => c.streamer)).size;
+  const totalEl = document.getElementById('totalCodesCount');
+  const weaponsEl = document.getElementById('totalWeaponsCount');
+  const streamersEl = document.getElementById('totalStreamersCount');
+  if (totalEl) totalEl.textContent = totalCodes;
+  if (weaponsEl) weaponsEl.textContent = totalWeapons;
+  if (streamersEl) streamersEl.textContent = totalStreamers;
+}
+
+function renderGunCodeCategories() {
+  const container = document.getElementById('gunCodeCategories');
+  if (!container) return;
+
+  container.innerHTML = state.gunCodeCategories.map(cat => `
+    <button class="gun-cat-btn ${state.gunCodeCurrentCategory === cat.id ? 'active' : ''}"
+            data-gun-cat="${cat.id}" title="${cat.name}">
+      <span class="gun-cat-icon">${cat.icon || '🔫'}</span>
+      <span class="gun-cat-name">${escapeHtml(cat.name)}</span>
+      <span class="gun-cat-count">${
+        cat.id === 'all'
+          ? state.gunCodes.length
+          : state.gunCodes.filter(c => c.weaponCategory === cat.id).length
+      }</span>
+    </button>
+  `).join('');
+
+  container.querySelectorAll('.gun-cat-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      state.gunCodeCurrentCategory = btn.dataset.gunCat;
+      renderGunCodeCategories();
+      renderGunCodes();
+    });
+  });
+}
+
+function renderGunCodeFilters() {
+  const weaponSelect = document.getElementById('weaponFilterSelect');
+  const streamerSelect = document.getElementById('streamerFilterSelect');
+
+  if (weaponSelect && state.weaponList.length > 0) {
+    const currentVal = weaponSelect.value;
+    weaponSelect.innerHTML = '<option value="">全部武器</option>' +
+      state.weaponList.map(w => `<option value="${escapeHtml(w)}">${escapeHtml(w)}</option>`).join('');
+    weaponSelect.value = currentVal;
+  }
+
+  if (streamerSelect && state.streamerList.length > 0) {
+    const currentVal = streamerSelect.value;
+    streamerSelect.innerHTML = '<option value="">全部主播</option>' +
+      state.streamerList.map(s => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join('');
+    streamerSelect.value = currentVal;
+  }
+}
+
+function getFilteredGunCodes() {
+  let codes = state.gunCodes;
+
+  // 分类筛选
+  if (state.gunCodeCurrentCategory && state.gunCodeCurrentCategory !== 'all') {
+    codes = codes.filter(c => c.weaponCategory === state.gunCodeCurrentCategory);
+  }
+
+  // 武器筛选
+  if (state.gunCodeWeaponFilter) {
+    codes = codes.filter(c => c.weapon === state.gunCodeWeaponFilter);
+  }
+
+  // 主播筛选
+  if (state.gunCodeStreamerFilter) {
+    codes = codes.filter(c => c.streamer === state.gunCodeStreamerFilter);
+  }
+
+  // 关键词搜索
+  const query = state.gunCodeSearchQuery.toLowerCase().trim();
+  if (query) {
+    codes = codes.filter(c =>
+      c.weapon.toLowerCase().includes(query) ||
+      c.streamer.toLowerCase().includes(query) ||
+      c.code.includes(query) ||
+      c.description.toLowerCase().includes(query) ||
+      (c.tags && c.tags.some(t => t.toLowerCase().includes(query)))
+    );
+  }
+
+  return codes;
+}
+
+function renderGunCodes() {
+  const container = document.getElementById('gunCodesGrid');
+  const countBadge = document.getElementById('gunCodesCount');
+  if (!container) return;
+
+  const codes = getFilteredGunCodes();
+
+  if (countBadge) {
+    countBadge.textContent = codes.length;
+  }
+
+  if (codes.length === 0) {
+    container.innerHTML = `
+      <div class="guncodes-empty" style="grid-column:1/-1;">
+        <div class="guncodes-empty-icon">🔍</div>
+        <p>没有找到匹配的改枪码</p>
+        <span>试试换个关键词或清除筛选条件</span>
+      </div>
+    `;
+    return;
+  }
+
+  container.innerHTML = codes.map(code => renderGunCodeCard(code)).join('');
+
+  // 绑定复制按钮事件
+  container.querySelectorAll('.copy-gun-code-btn').forEach(btn => {
+    btn.addEventListener('click', async (e) => {
+      e.stopPropagation();
+      const code = btn.dataset.code;
+      const id = btn.dataset.id;
+      await copyGunCode(code, id);
+    });
+  });
+}
+
+function renderGunCodeCard(code) {
+  const platformLabel = state.platformNames[code.platform] || code.platform;
+  const platformClass = `platform-${code.platform || 'unknown'}`;
+  const tagsHtml = (code.tags && code.tags.length > 0)
+    ? code.tags.slice(0, 3).map(tag => `<span class="gun-tag">${escapeHtml(tag)}</span>`).join('')
+    : '';
+
+  return `
+    <div class="guncode-card" data-gun-id="${code.id}">
+      <div class="guncode-card-header">
+        <div class="gun-weapon-name">
+          <span class="gun-weapon-badge cat-${code.weaponCategory}">${escapeHtml(code.weapon)}</span>
+        </div>
+        <span class="gun-platform-badge ${platformClass}" title="${escapeHtml(platformLabel)}">${escapeHtml(platformLabel)}</span>
+      </div>
+
+      <div class="guncode-streamer">
+        <div class="streamer-avatar" aria-hidden="true">${escapeHtml(code.streamer.charAt(0))}</div>
+        <div class="streamer-info">
+          <strong class="streamer-name">${escapeHtml(code.streamer)}</strong>
+          <span class="guncode-date">更新于 ${escapeHtml(code.lastVerified || '未知')}</span>
+        </div>
+      </div>
+
+      <p class="guncode-desc">${escapeHtml(code.description)}</p>
+
+      ${tagsHtml ? `<div class="gun-tags-row">${tagsHtml}</div>` : ''}
+
+      <div class="guncode-box" title="点击复制按钮一键复制">
+        <code class="guncode-text" id="guncode-text-${code.id}">${escapeHtml(code.code)}</code>
+        <button type="button" class="copy-gun-code-btn" data-code="${escapeHtml(code.code)}" data-id="${code.id}" aria-label="复制改枪码">
+          <svg class="copy-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="16" height="16">
+            <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/>
+            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+          </svg>
+          <span>复制</span>
+        </button>
+      </div>
+    </div>
+  `;
+}
+
+async function copyGunCode(codeString, elementId) {
+  try {
+    await navigator.clipboard.writeText(codeString);
+
+    // 视觉反馈：更新按钮状态
+    const btn = document.querySelector(`.copy-gun-code-btn[data-id="${elementId}"]`);
+    if (btn) {
+      const originalHtml = btn.innerHTML;
+      btn.classList.add('copied');
+      btn.innerHTML = `
+        <svg class="copy-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="16" height="16">
+          <polyline points="20 6 9 17 4 12"/>
+        </svg>
+        <span>已复制</span>
+      `;
+      setTimeout(() => {
+        btn.classList.remove('copied');
+        btn.innerHTML = originalHtml;
+      }, 2000);
+    }
+
+    showToast(`改枪码已复制：${codeString}`, 'success');
+  } catch (err) {
+    // 降级方案：使用 textarea + execCommand
+    try {
+      const textarea = document.createElement('textarea');
+      textarea.value = codeString;
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      document.execCommand('copy');
+      document.body.removeChild(textarea);
+      showToast(`改枪码已复制：${codeString}`, 'success');
+    } catch (fallbackErr) {
+      showToast('复制失败，请手动复制', 'error');
+      console.error('复制失败:', err, fallbackErr);
+    }
+  }
 }

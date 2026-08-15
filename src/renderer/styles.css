@@ -1861,3 +1861,759 @@ body::after {
   background: var(--warning-dim);
   color: var(--warning);
 }
+
+/* ============================================================
+   改枪码模块样式
+   ============================================================ */
+
+.guncodes-header-section {
+  display: flex;
+  justify-content: space-between;
+  align-items: stretch;
+  gap: 16px;
+  margin-bottom: 14px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--accent);
+  background: linear-gradient(135deg, var(--bg-card) 0%, var(--bg-secondary) 100%);
+  position: relative;
+  overflow: hidden;
+}
+
+.guncodes-header-section::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 200px;
+  height: 200px;
+  background: radial-gradient(circle at top right, var(--accent-dim) 0%, transparent 70%);
+  pointer-events: none;
+}
+
+.guncodes-intro {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  position: relative;
+  z-index: 1;
+}
+
+.guncodes-intro-icon {
+  width: 52px;
+  height: 52px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 28px;
+  background: var(--accent-dim);
+  border: 1px solid var(--border-accent);
+  box-shadow: 0 0 20px var(--accent-dim);
+  flex-shrink: 0;
+}
+
+.guncodes-intro h2 {
+  font-size: 16px;
+  font-weight: 700;
+  margin-bottom: 4px;
+  background: linear-gradient(90deg, var(--text-primary) 0%, var(--accent) 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  letter-spacing: 0.5px;
+}
+
+.guncodes-intro p {
+  font-size: 11px;
+  color: var(--text-secondary);
+  line-height: 1.5;
+  max-width: 460px;
+}
+
+.guncodes-stats {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  position: relative;
+  z-index: 1;
+}
+
+.gun-stat-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 10px 18px;
+  background: var(--bg-tertiary);
+  border: 1px solid var(--border);
+  min-width: 78px;
+}
+
+.gun-stat-item strong {
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--accent);
+  font-family: 'Consolas', 'Monaco', monospace;
+  line-height: 1;
+  margin-bottom: 4px;
+}
+
+.gun-stat-item span {
+  font-size: 10px;
+  color: var(--text-muted);
+  letter-spacing: 0.5px;
+}
+
+/* 数据来源与外部工具导航 */
+.guncodes-source-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 14px 16px;
+  margin-bottom: 12px;
+  background: linear-gradient(135deg, rgba(249, 115, 22, 0.08) 0%, rgba(59, 130, 246, 0.06) 100%);
+  border: 1px solid var(--border-accent);
+  border-radius: 6px;
+  position: relative;
+}
+
+.source-nav-title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 240px;
+}
+
+.source-nav-icon {
+  width: 40px;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 22px;
+  background: var(--accent-dim);
+  border: 1px solid var(--border-accent);
+  border-radius: 4px;
+  flex-shrink: 0;
+}
+
+.source-nav-title strong {
+  display: block;
+  font-size: 13px;
+  color: var(--text-primary);
+  margin-bottom: 2px;
+  letter-spacing: 0.3px;
+}
+
+.source-nav-title p {
+  margin: 0;
+  font-size: 11px;
+  color: var(--text-secondary);
+  line-height: 1.5;
+}
+
+.source-nav-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  flex: 1;
+  justify-content: flex-end;
+  min-width: 360px;
+}
+
+.source-link {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  color: var(--text-primary);
+  text-decoration: none;
+  min-width: 220px;
+  transition: all 0.2s ease;
+  position: relative;
+  overflow: hidden;
+  border-radius: 4px;
+  cursor: pointer;
+  /* 关键：保证自身和所有子元素都能接收点击，不被遮罩层覆盖 */
+  pointer-events: auto !important;
+  z-index: 2;
+}
+
+.source-link * {
+  pointer-events: auto !important;
+}
+
+.source-link::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  transition: width 0.25s ease;
+  /* 关键：伪元素不拦截真实点击 */
+  pointer-events: none;
+}
+
+.source-link:hover {
+  transform: translateY(-1px);
+  border-color: var(--border-accent);
+  box-shadow: 0 4px 16px rgba(249, 115, 22, 0.18);
+  color: var(--text-primary);
+}
+
+.source-link:hover::before {
+  width: 5px;
+}
+
+.source-link-ico {
+  width: 30px;
+  height: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  background: var(--bg-tertiary);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  flex-shrink: 0;
+}
+
+.source-link-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+}
+
+.source-link-text strong {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.3px;
+  line-height: 1.2;
+}
+
+.source-link-text em {
+  font-style: normal;
+  font-size: 10px;
+  color: var(--text-muted);
+  line-height: 1.2;
+}
+
+.source-link svg {
+  color: var(--text-muted);
+  flex-shrink: 0;
+  transition: transform 0.2s, color 0.2s;
+}
+
+.source-link:hover svg {
+  transform: translate(2px, -2px);
+  color: var(--accent);
+}
+
+/* 三个来源链接分别的左侧强调色 */
+.source-link-sjz::before { background: #22c55e; }
+.source-link-sjz:hover { border-color: #22c55e; box-shadow: 0 4px 16px rgba(34, 197, 94, 0.18); }
+.source-link-delta::before { background: #ef4444; }
+.source-link-delta:hover { border-color: #ef4444; box-shadow: 0 4px 16px rgba(239, 68, 68, 0.18); }
+.source-link-ali::before { background: #3b82f6; }
+.source-link-ali:hover { border-color: #3b82f6; box-shadow: 0 4px 16px rgba(59, 130, 246, 0.18); }
+
+/* 工具栏 */
+.guncodes-toolbar {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  margin-bottom: 12px;
+  flex-wrap: wrap;
+}
+
+.guncodes-search {
+  flex: 1;
+  min-width: 280px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 14px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.guncodes-search:focus-within {
+  border-color: var(--border-accent);
+  box-shadow: 0 0 0 2px var(--accent-dim);
+}
+
+.guncodes-search svg {
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.guncodes-search input {
+  flex: 1;
+  background: transparent;
+  border: none;
+  outline: none;
+  color: var(--text-primary);
+  font-size: 12px;
+  font-family: inherit;
+}
+
+.guncodes-search input::placeholder {
+  color: var(--text-muted);
+}
+
+.guncodes-filters {
+  display: flex;
+  gap: 8px;
+}
+
+.guncodes-filters select {
+  padding: 8px 12px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  color: var(--text-primary);
+  font-size: 11px;
+  font-family: inherit;
+  cursor: pointer;
+  outline: none;
+  transition: border-color 0.2s;
+  max-width: 160px;
+}
+
+.guncodes-filters select:hover,
+.guncodes-filters select:focus {
+  border-color: var(--border-accent);
+}
+
+.guncodes-filters select option {
+  background: var(--bg-secondary);
+}
+
+/* 分类栏 */
+.guncodes-categories {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+  padding-bottom: 4px;
+}
+
+.gun-cat-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-family: inherit;
+  cursor: pointer;
+  transition: all 0.2s;
+  white-space: nowrap;
+}
+
+.gun-cat-btn:hover {
+  background: var(--bg-tertiary);
+  border-color: var(--border-light);
+  color: var(--text-primary);
+}
+
+.gun-cat-btn.active {
+  background: var(--accent-dim);
+  border-color: var(--border-accent);
+  color: var(--accent);
+  box-shadow: 0 0 0 1px var(--border-accent) inset;
+}
+
+.gun-cat-icon {
+  font-size: 12px;
+  line-height: 1;
+}
+
+.gun-cat-name {
+  font-weight: 500;
+}
+
+.gun-cat-count {
+  padding: 1px 6px;
+  background: var(--bg-tertiary);
+  color: var(--text-muted);
+  font-size: 10px;
+  font-family: 'Consolas', monospace;
+  border-radius: 2px;
+}
+
+.gun-cat-btn.active .gun-cat-count {
+  background: rgba(249, 115, 22, 0.2);
+  color: var(--accent);
+}
+
+/* 列表头部 */
+.guncodes-list-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+/* 卡片网格 */
+.guncodes-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 12px;
+}
+
+.guncodes-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 60px 20px;
+  color: var(--text-muted);
+  background: var(--bg-card);
+  border: 1px dashed var(--border);
+}
+
+.guncodes-empty-icon {
+  font-size: 40px;
+  margin-bottom: 12px;
+  opacity: 0.5;
+}
+
+.guncodes-empty p {
+  font-size: 13px;
+  color: var(--text-secondary);
+  margin-bottom: 4px;
+}
+
+.guncodes-empty span {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+/* 改枪码卡片 */
+.guncode-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  transition: all 0.25s ease;
+  position: relative;
+}
+
+.guncode-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 3px;
+  height: 0;
+  background: var(--accent);
+  transition: height 0.3s ease;
+}
+
+.guncode-card:hover {
+  border-color: var(--border-accent);
+  background: var(--bg-card-hover);
+  transform: translateY(-2px);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35), 0 0 0 1px var(--border-accent);
+}
+
+.guncode-card:hover::before {
+  height: 100%;
+}
+
+.guncode-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.gun-weapon-badge {
+  display: inline-block;
+  padding: 4px 10px;
+  background: var(--bg-tertiary);
+  border: 1px solid var(--border-light);
+  color: var(--text-primary);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.3px;
+}
+
+/* 武器分类颜色 */
+.gun-weapon-badge.cat-ar {
+  background: rgba(249, 115, 22, 0.12);
+  border-color: rgba(249, 115, 22, 0.3);
+  color: var(--accent);
+}
+
+.gun-weapon-badge.cat-dmr {
+  background: rgba(59, 130, 246, 0.12);
+  border-color: rgba(59, 130, 246, 0.3);
+  color: #60a5fa;
+}
+
+.gun-weapon-badge.cat-sr {
+  background: rgba(168, 85, 247, 0.12);
+  border-color: rgba(168, 85, 247, 0.3);
+  color: #c084fc;
+}
+
+.gun-weapon-badge.cat-smg {
+  background: rgba(34, 197, 94, 0.12);
+  border-color: rgba(34, 197, 94, 0.3);
+  color: #4ade80;
+}
+
+.gun-weapon-badge.cat-sg {
+  background: rgba(239, 68, 68, 0.12);
+  border-color: rgba(239, 68, 68, 0.3);
+  color: #f87171;
+}
+
+.gun-weapon-badge.cat-lmg {
+  background: rgba(234, 179, 8, 0.12);
+  border-color: rgba(234, 179, 8, 0.3);
+  color: #facc15;
+}
+
+.gun-weapon-badge.cat-pistol {
+  background: rgba(107, 114, 128, 0.18);
+  border-color: rgba(107, 114, 128, 0.4);
+  color: #9ca3af;
+}
+
+/* 平台标签 */
+.gun-platform-badge {
+  display: inline-block;
+  padding: 2px 7px;
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.3px;
+  flex-shrink: 0;
+}
+
+.gun-platform-badge.platform-bilibili {
+  background: rgba(0, 161, 214, 0.15);
+  border: 1px solid rgba(0, 161, 214, 0.3);
+  color: #38bdf8;
+}
+
+.gun-platform-badge.platform-douyin {
+  background: linear-gradient(135deg, rgba(254, 44, 85, 0.15), rgba(0, 0, 0, 0.15));
+  border: 1px solid rgba(254, 44, 85, 0.3);
+  color: #fb7185;
+}
+
+.gun-platform-badge.platform-huya {
+  background: rgba(255, 140, 0, 0.15);
+  border: 1px solid rgba(255, 140, 0, 0.3);
+  color: #fb923c;
+}
+
+.gun-platform-badge.platform-douyu {
+  background: rgba(255, 132, 67, 0.15);
+  border: 1px solid rgba(255, 132, 67, 0.3);
+  color: #fdba74;
+}
+
+.gun-platform-badge.platform-unknown {
+  background: var(--bg-tertiary);
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+}
+
+/* 主播信息 */
+.guncode-streamer {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  background: var(--bg-tertiary);
+  border: 1px solid var(--border);
+}
+
+.streamer-avatar {
+  width: 36px;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, var(--accent), #ea580c);
+  color: white;
+  font-weight: 700;
+  font-size: 14px;
+  flex-shrink: 0;
+  user-select: none;
+}
+
+.streamer-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.streamer-name {
+  font-size: 12px;
+  color: var(--text-primary);
+  font-weight: 600;
+  letter-spacing: 0.2px;
+}
+
+.guncode-date {
+  font-size: 10px;
+  color: var(--text-muted);
+  font-family: 'Consolas', monospace;
+}
+
+/* 描述 */
+.guncode-desc {
+  font-size: 11px;
+  color: var(--text-secondary);
+  line-height: 1.6;
+  padding: 0 2px;
+}
+
+/* 标签 */
+.gun-tags-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.gun-tag {
+  display: inline-block;
+  padding: 2px 8px;
+  background: var(--bg-tertiary);
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+  font-size: 10px;
+  transition: all 0.2s;
+}
+
+.gun-tag:hover {
+  background: var(--accent-dim);
+  border-color: var(--border-accent);
+  color: var(--accent);
+}
+
+/* 改枪码盒子 */
+.guncode-box {
+  display: flex;
+  align-items: stretch;
+  background: var(--bg-primary);
+  border: 1px solid var(--border);
+  overflow: hidden;
+  margin-top: auto;
+}
+
+.guncode-text {
+  flex: 1;
+  padding: 10px 12px;
+  font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent);
+  letter-spacing: 0.5px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  user-select: all;
+  cursor: text;
+}
+
+.copy-gun-code-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 14px;
+  background: var(--accent);
+  border: none;
+  color: white;
+  font-size: 11px;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+  transition: all 0.2s;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.copy-gun-code-btn:hover {
+  background: var(--accent-hover);
+  box-shadow: 0 0 12px var(--accent-glow);
+}
+
+.copy-gun-code-btn:active {
+  transform: scale(0.97);
+}
+
+.copy-gun-code-btn.copied {
+  background: var(--success);
+  box-shadow: 0 0 12px var(--success-glow);
+}
+
+.copy-gun-code-btn .copy-icon {
+  flex-shrink: 0;
+}
+
+/* 响应式：窄屏布局调整 */
+@media (max-width: 640px) {
+  .guncodes-header-section {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .guncodes-stats {
+    justify-content: space-around;
+  }
+
+  .gun-stat-item {
+    padding: 8px 12px;
+    min-width: 0;
+    flex: 1;
+  }
+
+  .guncodes-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .guncodes-search {
+    min-width: 0;
+  }
+
+  .guncodes-filters {
+    width: 100%;
+  }
+
+  .guncodes-filters select {
+    flex: 1;
+    max-width: none;
+  }
+
+  .guncodes-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 480px) {
+  .guncodes-intro {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+  }
+}

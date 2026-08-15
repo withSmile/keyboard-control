@@ -19,6 +19,18 @@ const { normalizeInterceptionMode, shouldActivateHook } = require('./interceptio
 const { GAME_PRESETS, getAllPresets, getPreset } = require('../shared/gamePresets');
 const { getAllKeys, CATEGORIES, getKeyName } = require('../shared/keyCodes');
 const { getTklLayout, getNumpadLayout, getLayoutPresets } = require('../shared/keyboardLayout');
+const {
+  GUN_BUILD_CODES,
+  WEAPON_CATEGORIES,
+  PLATFORM_NAMES,
+  getAllGunCodes,
+  getGunCodesByCategory,
+  getGunCodesByWeapon,
+  getGunCodesByStreamer,
+  searchGunCodes,
+  getWeaponList,
+  getStreamerList
+} = require('../shared/gunBuildCodes');
 
 let mainWindow = null;
 let overlayWindow = null;
@@ -280,8 +292,8 @@ function sendOverlayContext() {
   if (!overlayWindow || overlayWindow.isDestroyed()) return;
   resizeOverlayForContext(context.showPasswords);
   overlayWindow.webContents.send('overlay-context', context);
-  if (context.showPasswords) void refreshDailyPasswords();
-  else clearTimeout(passwordRefreshTimer);
+  // 无论是否显示密码，都保证后台刷新循环在运行（供小组件使用）
+  if (!passwordRefreshTimer) void refreshDailyPasswords();
 }
 
 async function refreshDailyPasswords() {
@@ -667,6 +679,8 @@ app.whenReady().then(async () => {
   const config = loadConfig();
   writeGameBarWidgetState(config);
   createOverlayWindow();
+  // 应用启动时无条件启动密码刷新循环，确保小组件（Game Bar Widget）始终能获取最新数据
+  void refreshDailyPasswords();
   const modeMigration = normalizeInterceptionMode(config);
   Object.assign(config, modeMigration.config);
   autoModeEnabled = config.autoMode;
@@ -824,6 +838,43 @@ ipcMain.handle('get-config', async () => {
 
 ipcMain.handle('get-all-presets', () => {
   return getAllAvailablePresets();
+});
+
+// ===== 改枪码模块 IPC =====
+ipcMain.handle('get-all-gun-codes', () => {
+  return getAllGunCodes();
+});
+
+ipcMain.handle('get-gun-code-categories', () => {
+  return WEAPON_CATEGORIES;
+});
+
+ipcMain.handle('get-gun-codes-by-category', (event, categoryId) => {
+  return getGunCodesByCategory(categoryId);
+});
+
+ipcMain.handle('get-gun-codes-by-weapon', (event, weaponName) => {
+  return getGunCodesByWeapon(weaponName);
+});
+
+ipcMain.handle('get-gun-codes-by-streamer', (event, streamerName) => {
+  return getGunCodesByStreamer(streamerName);
+});
+
+ipcMain.handle('search-gun-codes', (event, keyword) => {
+  return searchGunCodes(keyword);
+});
+
+ipcMain.handle('get-weapon-list', () => {
+  return getWeaponList();
+});
+
+ipcMain.handle('get-streamer-list', () => {
+  return getStreamerList();
+});
+
+ipcMain.handle('get-platform-names', () => {
+  return PLATFORM_NAMES;
 });
 
 ipcMain.handle('export-config', async () => {

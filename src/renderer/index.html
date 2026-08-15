@@ -48,6 +48,14 @@
         </svg>
         系统设置
       </button>
+      <button class="tab-btn" data-tab="guncodes">
+        <svg style="width:14px;height:14px;display:inline-block;vertical-align:-2px;margin-right:6px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>
+          <rect x="2" y="18" width="8" height="4" rx="1"/>
+          <path d="M12 18h4"/>
+        </svg>
+        改枪码
+      </button>
     </div>
 
     <div class="tab-content active" id="tab-presets">
@@ -334,6 +342,81 @@
       </section>
     </div>
 
+    <div class="tab-content" id="tab-guncodes">
+      <section class="guncodes-header-section">
+        <div class="guncodes-intro">
+          <div class="guncodes-intro-icon">🎯</div>
+          <div>
+            <h2>三角洲 · 顶尖主播改枪码</h2>
+            <p>收集 B站 / 抖音 / 虎牙 / 斗鱼 各大平台热门主播的精品改枪配置码，一键复制直接使用</p>
+          </div>
+        </div>
+        <div class="guncodes-stats" id="guncodesStats">
+          <div class="gun-stat-item"><strong id="totalCodesCount">0</strong><span>改枪码</span></div>
+          <div class="gun-stat-item"><strong id="totalWeaponsCount">0</strong><span>武器</span></div>
+          <div class="gun-stat-item"><strong id="totalStreamersCount">0</strong><span>主播</span></div>
+        </div>
+      </section>
+
+      <section class="guncodes-source-nav" aria-label="数据来源与外部工具">
+        <div class="source-nav-title">
+          <span class="source-nav-icon">🛰️</span>
+          <div>
+            <strong>数据来源·实时同步</strong>
+            <p>所有改枪码均来自以下平台官方公开数据库，可直接跳转查阅原始数据</p>
+          </div>
+        </div>
+        <div class="source-nav-links">
+          <a class="source-link source-link-sjz" href="https://sjz.upx8.com/gqm.html" target="_blank" rel="noopener noreferrer"
+             data-external-link="https://sjz.upx8.com/gqm.html"
+             onclick="window.__openExternalLink(this.dataset.externalLink, event);">
+            <span class="source-link-ico">📚</span>
+            <span class="source-link-text"><strong>外设编号数据库</strong><em>sjz.upx8.com · 708条实战验证总库</em></span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="14" height="14" aria-hidden="true"><path d="M7 17L17 7M7 7h10v10"/></svg>
+          </a>
+          <a class="source-link source-link-delta" href="https://deltagamehub.com/weapons/build-codes" target="_blank" rel="noopener noreferrer"
+             data-external-link="https://deltagamehub.com/weapons/build-codes"
+             onclick="window.__openExternalLink(this.dataset.externalLink, event);">
+            <span class="source-link-ico">🔥</span>
+            <span class="source-link-text"><strong>Deltagamehub</strong><em>带百万级使用热度的改枪码中心</em></span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="14" height="14" aria-hidden="true"><path d="M7 17L17 7M7 7h10v10"/></svg>
+          </a>
+        </div>
+      </section>
+
+      <section class="guncodes-toolbar">
+        <div class="guncodes-search">
+          <svg style="width:16px;height:16px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="8"/>
+            <path d="m21 21-4.3-4.3"/>
+          </svg>
+          <input type="text" id="gunCodeSearchInput" placeholder="搜索武器名 / 主播名 / 标签 / 改枪码..." autocomplete="off">
+        </div>
+        <div class="guncodes-filters">
+          <select id="weaponFilterSelect">
+            <option value="">全部武器</option>
+          </select>
+          <select id="streamerFilterSelect">
+            <option value="">全部主播</option>
+          </select>
+        </div>
+      </section>
+
+      <section class="guncodes-categories" id="gunCodeCategories">
+        <!-- 武器分类按钮由 JS 渲染 -->
+      </section>
+
+      <section class="guncodes-list-section">
+        <div class="guncodes-list-header">
+          <h3 class="section-title">改枪码列表</h3>
+          <span class="count-badge" id="gunCodesCount">0</span>
+        </div>
+        <div class="guncodes-grid" id="gunCodesGrid">
+          <!-- 改枪码卡片由 JS 渲染 -->
+        </div>
+      </section>
+    </div>
+
     <footer class="footer">
       <div class="tip" id="footerTip">
         <span class="tip-icon">
@@ -471,6 +554,30 @@
   </dialog>
 
   <div class="toast" id="toast"></div>
+
+  <script>
+    // 兼容浏览器预览 & Electron 桌面版的外链统一跳转
+    window.__openExternalLink = function (url, ev) {
+      if (ev) {
+        ev.preventDefault();
+        ev.stopPropagation();
+      }
+      try {
+        if (window.electronAPI && typeof window.electronAPI.openExternalLink === 'function') {
+          window.electronAPI.openExternalLink(url);
+          return false;
+        }
+      } catch (_) {}
+      // 浏览器环境：新标签打开
+      try {
+        const w = window.open(url, '_blank', 'noopener,noreferrer');
+        if (!w) location.href = url;
+      } catch (_) {
+        location.href = url;
+      }
+      return false;
+    };
+  </script>
 
   <script src="renderer.js"></script>
 </body>

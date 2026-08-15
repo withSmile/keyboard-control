@@ -1,6 +1,6 @@
 {
   "name": "keyboard-control",
-  "version": "1.6.9",
+  "version": "1.8.0",
   "description": "哨兵 - 游戏按键屏蔽防误触工具",
   "main": "src/main/main.js",
   "scripts": {
@@ -60,15 +60,15 @@
         "to": "KeyboardHookHost.exe"
       },
       {
-        "from": "release-assets/KeyboardControl.GameBarWidget_1.2.0.0_x64.msix",
-        "to": "gamebar-widget/KeyboardControl.GameBarWidget_1.2.0.0_x64.msix"
+        "from": "release-assets/KeyboardControl.GameBarWidget_1.3.0.0_x64.msix",
+        "to": "gamebar-widget/KeyboardControl.GameBarWidget_1.3.0.0_x64.msix"
       },
       {
         "from": "release-assets/KeyboardControl-GameBar.cer",
         "to": "gamebar-widget/KeyboardControl-GameBar.cer"
       },
       {
-        "from": "src/gamebar-widget/AppPackages/KeyboardControl.GameBarWidget_1.2.0.0_x64_Test/Dependencies/x64",
+        "from": "src/gamebar-widget/AppPackages/KeyboardControl.GameBarWidget_1.3.0.0_x64_Test/Dependencies/x64",
         "to": "gamebar-widget/Dependencies",
         "filter": [
           "*.appx"
