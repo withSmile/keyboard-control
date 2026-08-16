@@ -60,7 +60,10 @@ try {
     searchGunCodes: (keyword) => ipcRenderer.invoke('search-gun-codes', keyword),
     getWeaponList: () => ipcRenderer.invoke('get-weapon-list'),
     getStreamerList: () => ipcRenderer.invoke('get-streamer-list'),
-    getPlatformNames: () => ipcRenderer.invoke('get-platform-names')
+    getPlatformNames: () => ipcRenderer.invoke('get-platform-names'),
+
+    // ===== 外链跳转：统一用系统默认浏览器打开（绝不在 Electron 主窗口/悬浮窗内导航） =====
+    openExternalLink: (url) => ipcRenderer.invoke('open-external-link', url)
   });
 
   console.log('electronAPI已暴露到window');

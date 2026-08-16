@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, screen, dialog, Tray, Menu } = require('electron');
+const { app, BrowserWindow, ipcMain, screen, dialog, Tray, Menu, shell } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
@@ -875,6 +875,24 @@ ipcMain.handle('get-streamer-list', () => {
 
 ipcMain.handle('get-platform-names', () => {
   return PLATFORM_NAMES;
+});
+
+// ===== 外链跳转：打开系统默认浏览器（绝不在 Electron 窗口内导航，避免主窗口/悬浮窗被替换） =====
+ipcMain.handle('open-external-link', async (event, url) => {
+  try {
+    const raw = String(url || '').trim();
+    if (!/^https?:\/\//i.test(raw)) {
+      return { success: false, error: '仅支持 http(s) 协议的外链' };
+    }
+    const parsed = new URL(raw);
+    if (!['http:', 'https:'].includes(parsed.protocol)) {
+      return { success: false, error: '协议不被允许' };
+    }
+    const opened = await shell.openExternal(raw, { activate: true });
+    return { success: opened === true || opened === undefined, url: raw };
+  } catch (error) {
+    return { success: false, error: error.message || String(error), url: String(url || '') };
+  }
 });
 
 ipcMain.handle('export-config', async () => {

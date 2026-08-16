@@ -1589,13 +1589,32 @@ function bindEvents() {
       'delta': 'https://deltagamehub.com/weapons/build-codes'
     };
 
-    // 统一的开新标签函数——用<a>+MouseEvent绕开Chrome弹窗拦截（window.open会被挡第二个）
+    // 统一的开新标签函数
+    // 关键约束：Electron 环境下绝对不能执行 location.href / mainWindow.loadURL，否则主窗口/悬浮窗会被替换且无法返回
     function openInNewTab(url) {
       if (!url || typeof url !== 'string') return;
-      // Electron 优先：shell.openExternal 不会被任何弹窗拦截
-      if (window.electronAPI && typeof window.electronAPI.openExternalLink === 'function') {
-        try { window.electronAPI.openExternalLink(url); return; } catch (_) {}
+      const isElectron = typeof window.electronAPI !== 'undefined' && window.electronAPI !== null;
+
+      // ========== 1) Electron 环境：只用 shell.openExternal（系统默认浏览器独立打开，完全不碰 Electron 窗口）==========
+      if (isElectron) {
+        if (typeof window.electronAPI.openExternalLink === 'function') {
+          try {
+            const ret = window.electronAPI.openExternalLink(url);
+            // 兼容返回 Promise 和同步值两种情况
+            if (ret && typeof ret.then === 'function') {
+              ret.catch(() => {
+                // IPC 失败最后兜底：window.open 开新标签，也绝不碰 location.href
+                try { window.open(url, '_blank', 'noopener,noreferrer'); } catch (__) {}
+              });
+            }
+            return;
+          } catch (_) {}
+        }
+        // 旧版打包可能没有 openExternalLink：仍用 window.open 兜底，禁止 location.href
+        try { window.open(url, '_blank', 'noopener,noreferrer'); return; } catch (__) { return; }
       }
+
+      // ========== 2) 纯浏览器环境（mock 服务器）：允许 window.open + <a> 点击 + location.href 兜底 ==========
       try {
         const a = document.createElement('a');
         a.href = url;
@@ -1609,11 +1628,10 @@ function bindEvents() {
         });
         a.dispatchEvent(clickEvt);
         setTimeout(() => { if (a.parentNode) a.parentNode.removeChild(a); }, 100);
-        // 最后兜底
         if (clickEvt.defaultPrevented) return;
-        setTimeout(() => { try { location.href = url; } catch (__) {} }, 0);
+        setTimeout(() => { try { window.open(url, '_blank', 'noopener,noreferrer'); } catch (__) {} }, 0);
       } catch (_) {
-        try { location.href = url; } catch (__) {}
+        try { window.open(url, '_blank', 'noopener,noreferrer'); } catch (__) {}
       }
     }
 
