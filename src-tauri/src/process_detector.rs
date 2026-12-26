@@ -47,7 +47,59 @@ const SYSTEM_PROCESS_EXCLUSIONS: &[&str] = &[
     "键控.exe",
 ];
 
-/// 使用 Windows ToolHelp32 内存快照毫秒级枚举进程名（零外部子进程开销）
+/// 解析 `tasklist /FO CSV /NH` 输出中的可执行文件名（仅保留 .exe）
+pub fn parse_tasklist_csv(output: &str) -> Vec<String> {
+    let mut unique: HashMap<String, String> = HashMap::new();
+    for line in output.lines() {
+        let trimmed = line.trim();
+        if !trimmed.starts_with('"') {
+            continue;
+        }
+        let rest = &trimmed[1..];
+        let mut name = String::new();
+        let mut chars = rest.chars().peekable();
+        while let Some(ch) = chars.next() {
+            if ch == '"' {
+                if chars.peek() == Some(&'"') {
+                    name.push('"');
+                    let _ = chars.next();
+                } else {
+                    break;
+                }
+            } else {
+                name.push(ch);
+            }
+        }
+        let clean = name.trim().to_string();
+        let lower = clean.to_lowercase();
+        if lower.ends_with(".exe") && !unique.contains_key(&lower) {
+            unique.insert(lower, clean);
+        }
+    }
+    let mut list: Vec<String> = unique.into_values().collect();
+    list.sort_by_key(|a| a.to_lowercase());
+    list
+}
+
+#[cfg(windows)]
+fn query_tasklist_fallback() -> Result<Vec<String>, String> {
+    use std::os::windows::process::CommandExt;
+    use std::process::Command;
+
+    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+    let output = Command::new("tasklist.exe")
+        .args(["/FO", "CSV", "/NH"])
+        .creation_flags(CREATE_NO_WINDOW)
+        .output()
+        .map_err(|e| format!("tasklist 兜底调用失败: {}", e))?;
+    if !output.status.success() {
+        return Err(format!("tasklist 返回非零状态: {}", output.status));
+    }
+    let text = String::from_utf8_lossy(&output.stdout);
+    Ok(parse_tasklist_csv(&text))
+}
+
+/// 使用 Windows ToolHelp32 内存快照毫秒级枚举进程名；失败或为空时自动降级到隐藏 tasklist 兜底
 #[cfg(windows)]
 pub fn get_all_running_processes() -> Result<Vec<String>, String> {
     use windows_sys::Win32::Foundation::{CloseHandle, INVALID_HANDLE_VALUE};
@@ -56,38 +108,45 @@ pub fn get_all_running_processes() -> Result<Vec<String>, String> {
         TH32CS_SNAPPROCESS,
     };
 
-    unsafe {
+    let snapshot_result = unsafe {
         let snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
         if snapshot == INVALID_HANDLE_VALUE {
-            return Err("无法创建系统进程快照".to_string());
-        }
+            Err("无法创建系统进程快照".to_string())
+        } else {
+            let mut entry: PROCESSENTRY32W = std::mem::zeroed();
+            entry.dwSize = std::mem::size_of::<PROCESSENTRY32W>() as u32;
 
-        let mut entry: PROCESSENTRY32W = std::mem::zeroed();
-        entry.dwSize = std::mem::size_of::<PROCESSENTRY32W>() as u32;
-
-        let mut unique: HashMap<String, String> = HashMap::new();
-        if Process32FirstW(snapshot, &mut entry) != 0 {
-            loop {
-                let len = entry
-                    .szExeFile
-                    .iter()
-                    .position(|&c| c == 0)
-                    .unwrap_or(entry.szExeFile.len());
-                let name = String::from_utf16_lossy(&entry.szExeFile[..len]).trim().to_string();
-                let lower = name.to_lowercase();
-                if lower.ends_with(".exe") && !unique.contains_key(&lower) {
-                    unique.insert(lower, name);
-                }
-                if Process32NextW(snapshot, &mut entry) == 0 {
-                    break;
+            let mut unique: HashMap<String, String> = HashMap::new();
+            if Process32FirstW(snapshot, &mut entry) != 0 {
+                loop {
+                    let len = entry
+                        .szExeFile
+                        .iter()
+                        .position(|&c| c == 0)
+                        .unwrap_or(entry.szExeFile.len());
+                    let name = String::from_utf16_lossy(&entry.szExeFile[..len])
+                        .trim()
+                        .to_string();
+                    let lower = name.to_lowercase();
+                    if lower.ends_with(".exe") && !unique.contains_key(&lower) {
+                        unique.insert(lower, name);
+                    }
+                    if Process32NextW(snapshot, &mut entry) == 0 {
+                        break;
+                    }
                 }
             }
-        }
-        CloseHandle(snapshot);
+            CloseHandle(snapshot);
 
-        let mut list: Vec<String> = unique.into_values().collect();
-        list.sort_by_key(|a| a.to_lowercase());
-        Ok(list)
+            let mut list: Vec<String> = unique.into_values().collect();
+            list.sort_by_key(|a| a.to_lowercase());
+            Ok(list)
+        }
+    };
+
+    match snapshot_result {
+        Ok(list) if !list.is_empty() => Ok(list),
+        Ok(_) | Err(_) => query_tasklist_fallback().or(snapshot_result),
     }
 }
 
@@ -253,5 +312,11 @@ mod tests {
         );
         let miss = vec!["DeltaForceClient-Win64-Shipping-helper.exe".to_string()];
         assert_eq!(find_matching_process(&miss, &targets), None);
+    }
+
+    #[test]
+    fn test_parse_tasklist_csv() {
+        let sample = "\"game.exe\",\"123\",\"Console\",\"1\",\"10,000 K\"\r\nINFO: no tasks\r\n\"Helper.exe\",\"456\"\r\n\"GAME.EXE\",\"789\"";
+        assert_eq!(parse_tasklist_csv(sample), vec!["game.exe", "Helper.exe"]);
     }
 }

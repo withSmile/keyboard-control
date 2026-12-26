@@ -1531,7 +1531,7 @@ function updateInterceptStatus() {
     } else {
       iconEl.textContent = '◌';
       textEl.textContent = state.detectorStatus.targetProcesses?.length
-        ? `等待目标进程：${state.detectorStatus.targetProcesses.join(', ')}`
+        ? `等待游戏主程序（启动器界面不拦截）：${state.detectorStatus.targetProcesses.join(', ')}`
         : '当前预设未绑定游戏进程，请在预设中编辑关联 .exe';
     }
   } else if (state.globalMode) {

@@ -21,6 +21,18 @@ fn is_startup_launch(args: &[String]) -> bool {
 
 pub fn run() {
     let args: Vec<String> = std::env::args().collect();
+    if args.iter().any(|a| a.trim() == "--self-test") {
+        match keyboard_hook::run_self_test() {
+            Ok(count) => {
+                println!("SELFTEST PASS {}", count);
+                std::process::exit(0);
+            }
+            Err(err) => {
+                eprintln!("SELFTEST FAIL {}", err);
+                std::process::exit(3);
+            }
+        }
+    }
     let started_as_startup = is_startup_launch(&args);
 
     auto_start::remove_legacy_run_registrations();
@@ -94,10 +106,11 @@ pub fn run() {
             // 创建桌面悬浮窗（如果用户启用了它）
             overlay::create_overlay_window(&handle, &state);
 
-            // 初始化钩子与进程检测状态
+            // 初始化钩子与进程检测状态（auto 模式启动时立即执行一次进程快照）
             let initial_cfg = state.snapshot_config();
             if initial_cfg.auto_mode {
                 state.detector.set_detecting(true);
+                let _ = state.detector.check_once();
             }
             state.update_hook_state(&handle);
             let _ = passwords::write_gamebar_widget_state(

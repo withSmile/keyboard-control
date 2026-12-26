@@ -147,6 +147,10 @@ impl AppState {
     }
 
     pub fn update_hook_state(&self, app: &AppHandle) {
+        self.update_hook_state_with_reinstall(app, false);
+    }
+
+    pub fn update_hook_state_with_reinstall(&self, app: &AppHandle, force_reinstall: bool) {
         let cfg = self.snapshot_config();
         let has_blocking = !cfg.blocked_keys.is_empty() || !cfg.blocked_combos.is_empty();
         let mode = if cfg.global_mode {
@@ -166,8 +170,8 @@ impl AppState {
         keyboard_hook::set_blocked_keys(&cfg.blocked_keys);
         keyboard_hook::set_blocked_combos(&cfg.blocked_combos);
 
-        if should_active && !keyboard_hook::is_hook_active() {
-            let _ = keyboard_hook::install_hook();
+        if should_active && (force_reinstall || !keyboard_hook::is_hook_active()) {
+            let _ = keyboard_hook::reinstall_hook();
         } else if !should_active && keyboard_hook::is_hook_active() {
             keyboard_hook::uninstall_hook();
         }
@@ -206,15 +210,19 @@ impl AppState {
             config::save_config(&cfg);
         }
 
+        let mut force_reinstall = normalized == "on";
         if normalized == "auto" {
             self.update_auto_mode_targets();
             self.detector.set_detecting(true);
-            let (_exited, _detected) = self.detector.check_once();
+            let (_exited, detected) = self.detector.check_once();
+            if detected.is_some() {
+                force_reinstall = true;
+            }
         } else {
             self.detector.set_detecting(false);
         }
 
-        self.update_hook_state(app);
+        self.update_hook_state_with_reinstall(app, force_reinstall);
         let cfg = self.snapshot_config();
         let _ = passwords::write_gamebar_widget_state(&cfg, &self.overlay_context(&cfg));
 
