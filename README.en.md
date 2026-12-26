@@ -14,11 +14,12 @@ The program provides game presets and custom key rules with three modes: Enable 
 - **🖥️ Visual Keyboard Layout**: Provides an intuitive graphical interface where blocked keys can be easily selected by clicking on the keyboard.
 - **🟢 Lightweight Tray Operation**: The program resides in the system tray, does not occupy taskbar space, has extremely low memory usage, and operates silently in the background.
 
-## Technical Architecture
+## Technical Architecture (v2.0.0)
 
-- **Frontend UI**: Built based on the [Electron](https://www.electronjs.org/) framework, using native HTML/CSS/JS to render the interface.
-- **Core Interception**: Utilizes a native Hook host (`KeyboardHookHost`) written in C#, leveraging Windows APIs (`Low-Level Keyboard Hook`) for low-level keyboard event interception, ensuring the timeliness and stability of blocking.
-- **Local Configuration**: Presets, blocking rules, and interception state are stored in the current Windows user's local configuration.
+- **Desktop Shell**: Built on **Tauri 2** with the system WebView2 runtime, reducing the installer (including full Xbox Game Bar widget offline dependencies) to **~8.5 MB**.
+- **Native Core**: Pure **Rust** using Win32 APIs (SetWindowsHookExW low-level keyboard hook, CreateToolhelp32Snapshot process snapshot detection, and WinHTTP daily password sync) with zero child-process spawning.
+- **UI**: Keynote Dark minimalist interface with a 2×2 mechanical keycap icon, responsive virtual keyboard, process picker, and tray quick controls.
+- **Local Configuration**: Fully compatible with %APPDATA%\\keyboard-control\\config.json.
 
 ## Installation & Running
 

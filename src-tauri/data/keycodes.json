@@ -1,0 +1,547 @@
+[
+  {
+    "vkCode": 8,
+    "name": "Backspace",
+    "category": "编辑"
+  },
+  {
+    "vkCode": 9,
+    "name": "Tab",
+    "category": "导航"
+  },
+  {
+    "vkCode": 12,
+    "name": "Clear",
+    "category": "编辑"
+  },
+  {
+    "vkCode": 13,
+    "name": "Enter",
+    "category": "编辑"
+  },
+  {
+    "vkCode": 16,
+    "name": "Shift",
+    "category": "修饰键"
+  },
+  {
+    "vkCode": 17,
+    "name": "Ctrl",
+    "category": "修饰键"
+  },
+  {
+    "vkCode": 18,
+    "name": "Alt",
+    "category": "修饰键"
+  },
+  {
+    "vkCode": 19,
+    "name": "Pause",
+    "category": "系统"
+  },
+  {
+    "vkCode": 20,
+    "name": "CapsLock",
+    "category": "修饰键"
+  },
+  {
+    "vkCode": 27,
+    "name": "Esc",
+    "category": "系统"
+  },
+  {
+    "vkCode": 32,
+    "name": "Space",
+    "category": "编辑"
+  },
+  {
+    "vkCode": 33,
+    "name": "PageUp",
+    "category": "导航"
+  },
+  {
+    "vkCode": 34,
+    "name": "PageDown",
+    "category": "导航"
+  },
+  {
+    "vkCode": 35,
+    "name": "End",
+    "category": "导航"
+  },
+  {
+    "vkCode": 36,
+    "name": "Home",
+    "category": "导航"
+  },
+  {
+    "vkCode": 37,
+    "name": "← Left",
+    "category": "方向键"
+  },
+  {
+    "vkCode": 38,
+    "name": "↑ Up",
+    "category": "方向键"
+  },
+  {
+    "vkCode": 39,
+    "name": "→ Right",
+    "category": "方向键"
+  },
+  {
+    "vkCode": 40,
+    "name": "↓ Down",
+    "category": "方向键"
+  },
+  {
+    "vkCode": 41,
+    "name": "Select",
+    "category": "系统"
+  },
+  {
+    "vkCode": 44,
+    "name": "PrintScreen",
+    "category": "系统"
+  },
+  {
+    "vkCode": 45,
+    "name": "Insert",
+    "category": "编辑"
+  },
+  {
+    "vkCode": 46,
+    "name": "Delete",
+    "category": "编辑"
+  },
+  {
+    "vkCode": 47,
+    "name": "Help",
+    "category": "系统"
+  },
+  {
+    "vkCode": 48,
+    "name": "0",
+    "category": "数字键"
+  },
+  {
+    "vkCode": 49,
+    "name": "1",
+    "category": "数字键"
+  },
+  {
+    "vkCode": 50,
+    "name": "2",
+    "category": "数字键"
+  },
+  {
+    "vkCode": 51,
+    "name": "3",
+    "category": "数字键"
+  },
+  {
+    "vkCode": 52,
+    "name": "4",
+    "category": "数字键"
+  },
+  {
+    "vkCode": 53,
+    "name": "5",
+    "category": "数字键"
+  },
+  {
+    "vkCode": 54,
+    "name": "6",
+    "category": "数字键"
+  },
+  {
+    "vkCode": 55,
+    "name": "7",
+    "category": "数字键"
+  },
+  {
+    "vkCode": 56,
+    "name": "8",
+    "category": "数字键"
+  },
+  {
+    "vkCode": 57,
+    "name": "9",
+    "category": "数字键"
+  },
+  {
+    "vkCode": 65,
+    "name": "A",
+    "category": "字母键"
+  },
+  {
+    "vkCode": 66,
+    "name": "B",
+    "category": "字母键"
+  },
+  {
+    "vkCode": 67,
+    "name": "C",
+    "category": "字母键"
+  },
+  {
+    "vkCode": 68,
+    "name": "D",
+    "category": "字母键"
+  },
+  {
+    "vkCode": 69,
+    "name": "E",
+    "category": "字母键"
+  },
+  {
+    "vkCode": 70,
+    "name": "F",
+    "category": "字母键"
+  },
+  {
+    "vkCode": 71,
+    "name": "G",
+    "category": "字母键"
+  },
+  {
+    "vkCode": 72,
+    "name": "H",
+    "category": "字母键"
+  },
+  {
+    "vkCode": 73,
+    "name": "I",
+    "category": "字母键"
+  },
+  {
+    "vkCode": 74,
+    "name": "J",
+    "category": "字母键"
+  },
+  {
+    "vkCode": 75,
+    "name": "K",
+    "category": "字母键"
+  },
+  {
+    "vkCode": 76,
+    "name": "L",
+    "category": "字母键"
+  },
+  {
+    "vkCode": 77,
+    "name": "M",
+    "category": "字母键"
+  },
+  {
+    "vkCode": 78,
+    "name": "N",
+    "category": "字母键"
+  },
+  {
+    "vkCode": 79,
+    "name": "O",
+    "category": "字母键"
+  },
+  {
+    "vkCode": 80,
+    "name": "P",
+    "category": "字母键"
+  },
+  {
+    "vkCode": 81,
+    "name": "Q",
+    "category": "字母键"
+  },
+  {
+    "vkCode": 82,
+    "name": "R",
+    "category": "字母键"
+  },
+  {
+    "vkCode": 83,
+    "name": "S",
+    "category": "字母键"
+  },
+  {
+    "vkCode": 84,
+    "name": "T",
+    "category": "字母键"
+  },
+  {
+    "vkCode": 85,
+    "name": "U",
+    "category": "字母键"
+  },
+  {
+    "vkCode": 86,
+    "name": "V",
+    "category": "字母键"
+  },
+  {
+    "vkCode": 87,
+    "name": "W",
+    "category": "字母键"
+  },
+  {
+    "vkCode": 88,
+    "name": "X",
+    "category": "字母键"
+  },
+  {
+    "vkCode": 89,
+    "name": "Y",
+    "category": "字母键"
+  },
+  {
+    "vkCode": 90,
+    "name": "Z",
+    "category": "字母键"
+  },
+  {
+    "vkCode": 91,
+    "name": "Win Left",
+    "category": "系统"
+  },
+  {
+    "vkCode": 92,
+    "name": "Win Right",
+    "category": "系统"
+  },
+  {
+    "vkCode": 95,
+    "name": "Sleep",
+    "category": "系统"
+  },
+  {
+    "vkCode": 96,
+    "name": "Numpad 0",
+    "category": "小键盘"
+  },
+  {
+    "vkCode": 97,
+    "name": "Numpad 1",
+    "category": "小键盘"
+  },
+  {
+    "vkCode": 98,
+    "name": "Numpad 2",
+    "category": "小键盘"
+  },
+  {
+    "vkCode": 99,
+    "name": "Numpad 3",
+    "category": "小键盘"
+  },
+  {
+    "vkCode": 100,
+    "name": "Numpad 4",
+    "category": "小键盘"
+  },
+  {
+    "vkCode": 101,
+    "name": "Numpad 5",
+    "category": "小键盘"
+  },
+  {
+    "vkCode": 102,
+    "name": "Numpad 6",
+    "category": "小键盘"
+  },
+  {
+    "vkCode": 103,
+    "name": "Numpad 7",
+    "category": "小键盘"
+  },
+  {
+    "vkCode": 104,
+    "name": "Numpad 8",
+    "category": "小键盘"
+  },
+  {
+    "vkCode": 105,
+    "name": "Numpad 9",
+    "category": "小键盘"
+  },
+  {
+    "vkCode": 106,
+    "name": "Numpad *",
+    "category": "小键盘"
+  },
+  {
+    "vkCode": 107,
+    "name": "Numpad +",
+    "category": "小键盘"
+  },
+  {
+    "vkCode": 109,
+    "name": "Numpad -",
+    "category": "小键盘"
+  },
+  {
+    "vkCode": 110,
+    "name": "Numpad .",
+    "category": "小键盘"
+  },
+  {
+    "vkCode": 111,
+    "name": "Numpad /",
+    "category": "小键盘"
+  },
+  {
+    "vkCode": 112,
+    "name": "F1",
+    "category": "功能键"
+  },
+  {
+    "vkCode": 113,
+    "name": "F2",
+    "category": "功能键"
+  },
+  {
+    "vkCode": 114,
+    "name": "F3",
+    "category": "功能键"
+  },
+  {
+    "vkCode": 115,
+    "name": "F4",
+    "category": "功能键"
+  },
+  {
+    "vkCode": 116,
+    "name": "F5",
+    "category": "功能键"
+  },
+  {
+    "vkCode": 117,
+    "name": "F6",
+    "category": "功能键"
+  },
+  {
+    "vkCode": 118,
+    "name": "F7",
+    "category": "功能键"
+  },
+  {
+    "vkCode": 119,
+    "name": "F8",
+    "category": "功能键"
+  },
+  {
+    "vkCode": 120,
+    "name": "F9",
+    "category": "功能键"
+  },
+  {
+    "vkCode": 121,
+    "name": "F10",
+    "category": "功能键"
+  },
+  {
+    "vkCode": 122,
+    "name": "F11",
+    "category": "功能键"
+  },
+  {
+    "vkCode": 123,
+    "name": "F12",
+    "category": "功能键"
+  },
+  {
+    "vkCode": 144,
+    "name": "NumLock",
+    "category": "小键盘"
+  },
+  {
+    "vkCode": 145,
+    "name": "ScrollLock",
+    "category": "系统"
+  },
+  {
+    "vkCode": 160,
+    "name": "LShift",
+    "category": "修饰键"
+  },
+  {
+    "vkCode": 161,
+    "name": "RShift",
+    "category": "修饰键"
+  },
+  {
+    "vkCode": 162,
+    "name": "LCtrl",
+    "category": "修饰键"
+  },
+  {
+    "vkCode": 163,
+    "name": "RCtrl",
+    "category": "修饰键"
+  },
+  {
+    "vkCode": 164,
+    "name": "LAlt",
+    "category": "修饰键"
+  },
+  {
+    "vkCode": 165,
+    "name": "RAlt",
+    "category": "修饰键"
+  },
+  {
+    "vkCode": 186,
+    "name": "; :",
+    "category": "标点符号"
+  },
+  {
+    "vkCode": 187,
+    "name": "+ =",
+    "category": "标点符号"
+  },
+  {
+    "vkCode": 188,
+    "name": ", <",
+    "category": "标点符号"
+  },
+  {
+    "vkCode": 189,
+    "name": "- _",
+    "category": "标点符号"
+  },
+  {
+    "vkCode": 190,
+    "name": ". >",
+    "category": "标点符号"
+  },
+  {
+    "vkCode": 191,
+    "name": "/ ?",
+    "category": "标点符号"
+  },
+  {
+    "vkCode": 192,
+    "name": "` ~",
+    "category": "标点符号"
+  },
+  {
+    "vkCode": 219,
+    "name": "[ {",
+    "category": "标点符号"
+  },
+  {
+    "vkCode": 220,
+    "name": "\\ |",
+    "category": "标点符号"
+  },
+  {
+    "vkCode": 221,
+    "name": "] }",
+    "category": "标点符号"
+  },
+  {
+    "vkCode": 222,
+    "name": "' \"",
+    "category": "标点符号"
+  }
+]

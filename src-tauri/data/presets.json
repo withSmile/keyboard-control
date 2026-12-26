@@ -1,0 +1,403 @@
+[
+  {
+    "id": "win_only",
+    "name": "基础Win键锁定",
+    "icon": "🔒",
+    "category": "general",
+    "description": "最基础配置，仅锁定左右Win键",
+    "processNames": [],
+    "blockedKeys": [
+      91,
+      92
+    ],
+    "blockedCombos": [],
+    "recommended": false
+  },
+  {
+    "id": "delta_force",
+    "name": "三角洲行动",
+    "icon": "🎯",
+    "category": "game",
+    "description": "三角洲行动专用配置，屏蔽易误触的系统按键",
+    "processNames": [
+      "DeltaForceClient-Win64-Shipping.exe"
+    ],
+    "blockedKeys": [
+      91,
+      92,
+      123,
+      122,
+      44
+    ],
+    "blockedCombos": [
+      {
+        "modifiers": {
+          "alt": true
+        },
+        "key": 9,
+        "name": "Alt+Tab"
+      },
+      {
+        "modifiers": {
+          "alt": true
+        },
+        "key": 27,
+        "name": "Alt+Esc"
+      },
+      {
+        "modifiers": {
+          "win": true
+        },
+        "key": 68,
+        "name": "Win+D"
+      },
+      {
+        "modifiers": {
+          "win": true
+        },
+        "key": 69,
+        "name": "Win+E"
+      },
+      {
+        "modifiers": {
+          "win": true
+        },
+        "key": 82,
+        "name": "Win+R"
+      },
+      {
+        "modifiers": {
+          "win": true
+        },
+        "key": 9,
+        "name": "Win+Tab"
+      },
+      {
+        "modifiers": {
+          "ctrl": true,
+          "shift": true
+        },
+        "key": 27,
+        "name": "Ctrl+Shift+Esc"
+      }
+    ],
+    "recommended": true
+  },
+  {
+    "id": "cs2",
+    "name": "反恐精英 2 (CS2)",
+    "icon": "🎯",
+    "category": "game",
+    "description": "CS2 竞技防误触，锁定 Win 键与切屏组合键",
+    "processNames": [
+      "cs2.exe"
+    ],
+    "blockedKeys": [
+      91,
+      92,
+      44
+    ],
+    "blockedCombos": [
+      {
+        "modifiers": {
+          "alt": true
+        },
+        "key": 9,
+        "name": "Alt+Tab"
+      },
+      {
+        "modifiers": {
+          "alt": true
+        },
+        "key": 27,
+        "name": "Alt+Esc"
+      },
+      {
+        "modifiers": {
+          "win": true
+        },
+        "key": 68,
+        "name": "Win+D"
+      }
+    ],
+    "recommended": false
+  },
+  {
+    "id": "valorant",
+    "name": "无畏契约 (Valorant)",
+    "icon": "⚡",
+    "category": "game",
+    "description": "无畏契约专用进程匹配，防止对枪误切桌面",
+    "processNames": [
+      "VALORANT-Win64-Shipping.exe"
+    ],
+    "blockedKeys": [
+      91,
+      92,
+      44
+    ],
+    "blockedCombos": [
+      {
+        "modifiers": {
+          "alt": true
+        },
+        "key": 9,
+        "name": "Alt+Tab"
+      },
+      {
+        "modifiers": {
+          "alt": true
+        },
+        "key": 27,
+        "name": "Alt+Esc"
+      },
+      {
+        "modifiers": {
+          "win": true
+        },
+        "key": 68,
+        "name": "Win+D"
+      }
+    ],
+    "recommended": false
+  },
+  {
+    "id": "apex",
+    "name": "Apex Legends",
+    "icon": "🛡️",
+    "category": "game",
+    "description": "支持 DX11/DX12 双客户端进程自动识别",
+    "processNames": [
+      "r5apex.exe",
+      "r5apex_dx12.exe"
+    ],
+    "blockedKeys": [
+      91,
+      92,
+      44
+    ],
+    "blockedCombos": [
+      {
+        "modifiers": {
+          "alt": true
+        },
+        "key": 9,
+        "name": "Alt+Tab"
+      },
+      {
+        "modifiers": {
+          "win": true
+        },
+        "key": 68,
+        "name": "Win+D"
+      }
+    ],
+    "recommended": false
+  },
+  {
+    "id": "naraka",
+    "name": "永劫无间",
+    "icon": "⚔️",
+    "category": "game",
+    "description": "永劫无间动作竞技防误触，自动识别主进程",
+    "processNames": [
+      "NarakaBladepoint.exe"
+    ],
+    "blockedKeys": [
+      91,
+      92
+    ],
+    "blockedCombos": [
+      {
+        "modifiers": {
+          "alt": true
+        },
+        "key": 9,
+        "name": "Alt+Tab"
+      },
+      {
+        "modifiers": {
+          "win": true
+        },
+        "key": 68,
+        "name": "Win+D"
+      }
+    ],
+    "recommended": false
+  },
+  {
+    "id": "fps_general",
+    "name": "FPS战术通用",
+    "icon": "🔫",
+    "category": "general",
+    "description": "FPS射击游戏通用防误触配置",
+    "processNames": [],
+    "blockedKeys": [
+      91,
+      92,
+      123,
+      44
+    ],
+    "blockedCombos": [
+      {
+        "modifiers": {
+          "alt": true
+        },
+        "key": 9,
+        "name": "Alt+Tab"
+      },
+      {
+        "modifiers": {
+          "alt": true
+        },
+        "key": 27,
+        "name": "Alt+Esc"
+      },
+      {
+        "modifiers": {
+          "win": true
+        },
+        "key": 68,
+        "name": "Win+D"
+      }
+    ],
+    "recommended": false
+  },
+  {
+    "id": "moba_general",
+    "name": "MOBA竞技通用",
+    "icon": "⚔️",
+    "category": "game",
+    "description": "适用于英雄联盟等MOBA竞技游戏",
+    "processNames": [
+      "League of Legends.exe"
+    ],
+    "blockedKeys": [
+      91,
+      92,
+      123,
+      112,
+      44
+    ],
+    "blockedCombos": [
+      {
+        "modifiers": {
+          "alt": true
+        },
+        "key": 9,
+        "name": "Alt+Tab"
+      },
+      {
+        "modifiers": {
+          "win": true
+        },
+        "key": 68,
+        "name": "Win+D"
+      }
+    ],
+    "recommended": false
+  },
+  {
+    "id": "fullscreen_immersion",
+    "name": "全屏沉浸模式",
+    "icon": "🛡️",
+    "category": "general",
+    "description": "全面屏蔽系统干扰，最大程度保持沉浸",
+    "processNames": [],
+    "blockedKeys": [
+      91,
+      92,
+      18,
+      164,
+      165,
+      123,
+      122,
+      112,
+      113,
+      114,
+      115,
+      116,
+      117,
+      118,
+      119,
+      120,
+      121,
+      44,
+      27
+    ],
+    "blockedCombos": [
+      {
+        "modifiers": {
+          "alt": true
+        },
+        "key": 9,
+        "name": "Alt+Tab"
+      },
+      {
+        "modifiers": {
+          "alt": true
+        },
+        "key": 27,
+        "name": "Alt+Esc"
+      },
+      {
+        "modifiers": {
+          "alt": true
+        },
+        "key": 115,
+        "name": "Alt+F4"
+      },
+      {
+        "modifiers": {
+          "ctrl": true
+        },
+        "key": 27,
+        "name": "Ctrl+Esc"
+      },
+      {
+        "modifiers": {
+          "ctrl": true,
+          "shift": true
+        },
+        "key": 27,
+        "name": "Ctrl+Shift+Esc"
+      },
+      {
+        "modifiers": {
+          "win": true
+        },
+        "key": 68,
+        "name": "Win+D"
+      },
+      {
+        "modifiers": {
+          "win": true
+        },
+        "key": 69,
+        "name": "Win+E"
+      },
+      {
+        "modifiers": {
+          "win": true
+        },
+        "key": 82,
+        "name": "Win+R"
+      },
+      {
+        "modifiers": {
+          "win": true
+        },
+        "key": 9,
+        "name": "Win+Tab"
+      },
+      {
+        "modifiers": {
+          "win": true
+        },
+        "key": 76,
+        "name": "Win+L"
+      }
+    ],
+    "recommended": false
+  }
+]

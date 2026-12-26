@@ -119,8 +119,28 @@ finishButton.addEventListener('click', () => {
   window.electronAPI.finishOverlayPositioning();
 });
 
+// 兼容 Tauri 2 (WebView2) 原生窗口拖动：编辑态下按住悬浮窗任意非按钮区域即可拖动
+function handleOverlayDragStart(event) {
+  if (event.button !== 0) return;
+  if (!clock.classList.contains('editing')) return;
+  if (event.target.closest('#finishButton')) return;
+  if (typeof window.electronAPI.startOverlayDrag === 'function') {
+    event.preventDefault();
+    Promise.resolve(window.electronAPI.startOverlayDrag()).catch(() => {});
+  }
+}
+
+passwordPanel.addEventListener('mousedown', handleOverlayDragStart);
+const editToolbar = document.querySelector('.edit-toolbar');
+if (editToolbar) {
+  editToolbar.addEventListener('mousedown', handleOverlayDragStart);
+}
+
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden) updateClock();
 });
 
 updateClock();
+if (typeof window.electronAPI.notifyOverlayReady === 'function') {
+  Promise.resolve(window.electronAPI.notifyOverlayReady()).catch(() => {});
+}

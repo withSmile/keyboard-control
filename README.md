@@ -16,11 +16,12 @@
 - **🖥️ 可视化键盘布局**：提供直观的图形化界面，通过点击键盘即可轻松选择要屏蔽的按键。
 - **🟢 轻量级托盘运行**：程序常驻系统托盘，不占用任务栏空间，内存占用极低，后台静默工作。
 
-## 技术架构
+## 技术架构 (v2.0.0)
 
-- **前端 UI**：基于 [Electron](https://www.electronjs.org/) 框架构建，使用原生 HTML/CSS/JS 渲染界面。
-- **核心拦截**：采用 C# 编写原生 Hook 主机 (`KeyboardHookHost`)，利用 Windows API (`Low-Level Keyboard Hook`) 进行底层键盘事件拦截，确保屏蔽的实时性和稳定性。
-- **本地配置**：预设、按键规则和启停状态均保存在当前 Windows 用户的本地配置中。
+- **桌面壳层**：基于 **Tauri 2**（复用 Windows 系统自带 Edge WebView2），安装包仅约 **8.5 MB**（含完整 Xbox Game Bar 小组件离线依赖），较原 Electron 版缩小约 11 倍。
+- **核心拦截与进程检测**：纯 **Rust** 原生调用 Windows API（SetWindowsHookExW 低级键盘钩子 + CreateToolhelp32Snapshot 内存进程快照 + WinHTTP 每日密码同步），零外部子进程、零 .NET 运行时依赖。
+- **前端 UI**：Keynote Dark 极简深色主题，2×2 机械键帽锁定主图标，自适应虚拟键盘、常用快捷键一键开关与运行中游戏进程拾取器。
+- **本地配置**：完全兼容旧版配置路径（%APPDATA%\\keyboard-control\\config.json），预设、规则、收藏与托盘状态无缝继承。
 
 ## 安装与运行
 

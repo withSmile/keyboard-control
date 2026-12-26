@@ -16,3 +16,5 @@ src/gamebar-widget/obj/
 src/gamebar-widget/AppPackages/
 # 本地调试临时HTTP预览服务器脚本（注入mock用）
 .tmp-preview-server.js
+frontend-dist/
+src-tauri/target/

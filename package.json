@@ -1,6 +1,6 @@
 {
   "name": "keyboard-control",
-  "version": "1.8.1",
+  "version": "2.0.0",
   "description": "键控 - 通用游戏按键屏蔽防误触工具",
   "main": "src/main/main.js",
   "scripts": {
@@ -13,6 +13,10 @@
     "build": "electron-builder",
     "prebuild:win": "npm run build:native",
     "build:win": "electron-builder --win",
+    "prepare:frontend": "node scripts/prepare-frontend.js",
+    "dev:tauri": "tauri dev",
+    "build:tauri": "tauri build",
+    "test:rust": "cargo test --manifest-path src-tauri/Cargo.toml",
     "test": "node --test"
   },
   "repository": {
@@ -29,6 +33,7 @@
   "author": "",
   "license": "ISC",
   "devDependencies": {
+    "@tauri-apps/cli": "^2.13.1",
     "electron": "^43.2.0",
     "electron-builder": "^26.15.3"
   },
