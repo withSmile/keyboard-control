@@ -340,7 +340,7 @@
                 <div class="setting-row">
                   <div class="setting-info">
                     <h4>关闭窗口时最小化到托盘</h4>
-                    <p>点击右上角关闭按钮后继续在后台保持拦截和游戏进程检测，避免误关</p>
+                    <p>开启后点击右上角 × 仅隐藏到托盘，拦截与进程检测继续生效；彻底退出并停止拦截请右键右下角托盘选择「退出键控」</p>
                   </div>
                   <label class="switch">
                     <input type="checkbox" id="closeToTrayToggle">
@@ -352,12 +352,13 @@
               <section class="surface-card subtle-card">
                 <span class="kicker">TRAY SHORTCUTS</span>
                 <h3>托盘右键快捷控制</h3>
-                <p class="card-copy">无需反复打开主窗口，右键点击右下角系统托盘图标即可完成以下操作：</p>
+                <p class="card-copy">关闭主窗口后键控默认在托盘继续拦截；右键点击右下角系统托盘图标可快速控制或彻底退出：</p>
                 <div class="feature-chip-list">
                   <span>实时状态与预设预览</span>
                   <span>三档拦截模式切换</span>
                   <span>快速切换所有预设</span>
                   <span>开关桌面悬浮窗</span>
+                  <span>彻底退出键控</span>
                 </div>
               </section>
             </div>
@@ -521,6 +522,7 @@
                     <li><strong>配置防误触规则</strong>：在「按键配置」页点击虚拟键帽或常用快捷开关，支持单键录入与组合键捕获。</li>
                     <li><strong>按需切换模式</strong>：顶部控制栏和右下角托盘菜单均支持「开启拦截 / 游戏运行时 / 关闭拦截」。</li>
                     <li><strong>系统预设只读保护</strong>：修改内置预设时会自动提示复制为个人预设，避免误覆盖默认规则。</li>
+                    <li><strong>后台拦截与退出规则</strong>：拦截全局生效，无需关闭或取消聚焦主窗口；仅打开「新增/编辑预设」弹窗输入时临时暂停并在关闭后恢复。点窗口 <code>×</code> 默认最小化到托盘保持拦截，右键右下角系统托盘选择「退出键控」才会彻底退出并停止拦截。</li>
                   </ol>
                 </div>
               </details>
@@ -551,6 +553,11 @@
       <div class="preset-dialog-header">
         <h3 id="presetDialogTitle">新增预设</h3>
         <button type="button" class="dialog-close" id="presetDialogClose" aria-label="关闭">×</button>
+      </div>
+
+      <div class="dialog-pause-hint" id="presetPauseHint" hidden>
+        <span class="dialog-pause-dot" aria-hidden="true"></span>
+        <span>输入期间已临时暂停按键拦截，关闭此窗口后自动恢复。</span>
       </div>
 
       <label class="dialog-field">

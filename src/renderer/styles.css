@@ -2223,6 +2223,30 @@ textarea {
   letter-spacing: -0.02em;
 }
 
+.dialog-pause-hint {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  background: var(--accent-soft);
+  color: var(--color-near-white);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.dialog-pause-hint[hidden] {
+  display: none;
+}
+
+.dialog-pause-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--color-electric-blue);
+  flex-shrink: 0;
+}
+
 .dialog-close {
   width: 30px;
   height: 30px;

@@ -580,6 +580,11 @@ async function openPresetDialog(preset = null, sourcePreset = null) {
   document.getElementById('presetRulesOption').hidden = !preset;
   document.getElementById('presetUseCurrentRules').checked = false;
 
+  const pauseHint = document.getElementById('presetPauseHint');
+  if (pauseHint) {
+    pauseHint.hidden = !(state.globalMode || state.autoMode);
+  }
+
   const dialog = document.getElementById('presetDialog');
   dialog.showModal();
   requestAnimationFrame(() => {
@@ -596,7 +601,12 @@ function closePresetDialog() {
 async function handlePresetDialogClosed() {
   editingPresetId = null;
   creatingFromPresetId = null;
+  const pauseHint = document.getElementById('presetPauseHint');
+  if (pauseHint) pauseHint.hidden = true;
   await window.electronAPI.setInputDialogActive(false);
+  if (state.globalMode || (state.autoMode && state.detectorStatus.currentProcess)) {
+    showToast('已恢复按键拦截', 'success');
+  }
 }
 
 async function loadRunningProcesses(force = false) {
@@ -1514,7 +1524,9 @@ function updateInterceptStatus() {
   if (state.globalMode && state.hookActive) {
     statusEl.classList.add('running');
     iconEl.textContent = '●';
-    textEl.textContent = '拦截已开启，当前规则立即生效';
+    textEl.textContent = state.closeToTray
+      ? '拦截已开启，全局即时生效（点 × 隐藏到托盘保持拦截，彻底退出请右键托盘）'
+      : '拦截已开启，全局即时生效（关闭窗口将直接退出并停止拦截）';
   } else if (state.autoMode && state.hookActive) {
     statusEl.classList.add('running');
     iconEl.textContent = '●';
@@ -1792,7 +1804,13 @@ function bindEvents() {
     closeToTrayToggle.addEventListener('change', async () => {
       state.closeToTray = closeToTrayToggle.checked;
       await window.electronAPI.setCloseToTray(state.closeToTray);
-      showToast(state.closeToTray ? '关闭窗口将最小化到托盘' : '关闭窗口将直接退出程序', 'success');
+      updateInterceptStatus();
+      showToast(
+        state.closeToTray
+          ? '关闭窗口将隐藏到托盘并保持拦截，彻底退出请右键托盘'
+          : '关闭窗口将直接退出并停止拦截',
+        'success'
+      );
     });
   }
 

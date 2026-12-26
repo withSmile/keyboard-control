@@ -133,7 +133,10 @@ pub fn rebuild_tray_menu(app: &AppHandle) {
         let _ = tray.set_menu(Some(menu));
     }
     let (status_label, preset_name) = state.tray_status_summary();
-    let _ = tray.set_tooltip(Some(format!("键控 · {}（{}）", status_label, preset_name)));
+    let _ = tray.set_tooltip(Some(format!(
+        "键控 · {}（{}）｜右键可切换模式或彻底退出",
+        status_label, preset_name
+    )));
 }
 
 pub fn setup_tray(app: &AppHandle, state: &AppState) -> tauri::Result<()> {
@@ -142,7 +145,10 @@ pub fn setup_tray(app: &AppHandle, state: &AppState) -> tauri::Result<()> {
 
     let mut builder = TrayIconBuilder::with_id(TRAY_ID)
         .menu(&menu)
-        .tooltip(format!("键控 · {}（{}）", status_label, preset_name))
+        .tooltip(format!(
+            "键控 · {}（{}）｜右键可切换模式或彻底退出",
+            status_label, preset_name
+        ))
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| {
             let id = event.id().as_ref();

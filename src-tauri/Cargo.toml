@@ -1,6 +1,6 @@
 [package]
 name = "keycontrol"
-version = "2.0.1"
+version = "2.0.2"
 description = "键控 - 通用游戏按键屏蔽防误触工具"
 edition = "2021"
 

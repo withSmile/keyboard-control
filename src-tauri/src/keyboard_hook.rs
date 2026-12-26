@@ -699,6 +699,7 @@ mod tests {
 
     #[cfg(windows)]
     #[test]
+    #[ignore = "需桌面前台为非管理员窗口（UIPI 会拦截非提权 keybd_event），可运行 cargo test -- --ignored 或 keycontrol.exe --self-test 执行"]
     fn test_live_hook_blocks_single_and_combo() {
         let blocked = run_self_test().expect("real WH_KEYBOARD_LL hook self-test should pass");
         println!("SELFTEST PASS {}", blocked);
