@@ -1,8 +1,8 @@
-# Sentinel
+# KeyControl
 
 ## Introduction
 
-Sentinel is a keyboard blocking tool specifically designed for Windows. Primarily targeting gamers, it blocks system-level shortcuts such as the `Win` key and `Alt+Tab`, preventing accidental presses from minimizing the game window or triggering operating system actions during gameplay.
+KeyControl is a keyboard blocking tool specifically designed for Windows. Primarily targeting gamers, it blocks system-level shortcuts such as the `Win` key and `Alt+Tab`, preventing accidental presses from minimizing the game window or triggering operating system actions during gameplay.
 
 The program provides game presets and custom key rules with three modes: Enable Interception, While Game Is Running, and Disable Interception. Game detection uses an exact executable-name match and releases interception when the game exits.
 
@@ -53,7 +53,7 @@ The program provides game presets and custom key rules with three modes: Enable 
 ### 3. Manual Interception Control
 - Select a preset and save the blocking rules, then click **Enable Interception** to apply them immediately.
 - Click **Disable Interception** whenever key blocking is no longer needed.
-- Sentinel does not detect whether a game is running; the user controls the interception state explicitly.
+- KeyControl supports both manual interception and automatic game-process detection.
 
 ## Frequently Asked Questions (FAQ)
 

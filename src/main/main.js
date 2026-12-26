@@ -41,9 +41,14 @@ let currentPresetId = null;
 let inputDialogActive = false;
 let passwordRefreshTimer = null;
 let overlayEditMode = false;
+let isQuitting = false;
 let hookStateUpdateQueue = Promise.resolve();
 const isStartupLaunch = isStartupInvocation(process.argv);
 const hasSingleInstanceLock = app.requestSingleInstanceLock({ startup: isStartupLaunch });
+
+app.on('before-quit', () => {
+  isQuitting = true;
+});
 
 if (!hasSingleInstanceLock) {
   app.quit();
@@ -86,11 +91,15 @@ function loadConfig() {
     draftSourcePreset: null,
     userPresets: [],
     minimizeToTray: true,
+    closeToTray: true,
+    deltaToolsEnabled: true,
     overlayEnabled: true,
     overlayAlwaysOnTop: true,
+    overlayShowStatus: true,
     overlayPosition: null,
     overlayAppearance: { lightness: 27, opacity: 78 },
-    overlayContentMode: 'auto'
+    overlayContentMode: 'auto',
+    favoriteGunCodes: []
   };
 }
 
@@ -197,7 +206,7 @@ async function requestDailyPasswords() {
   for (const url of PASSWORD_SOURCES) {
     try {
       const response = await fetch(url, {
-        headers: { 'user-agent': 'Sentinel-Overlay/1.4' },
+        headers: { 'user-agent': 'KeyControl-Overlay/1.8' },
         signal: AbortSignal.timeout(8000)
       });
       if (!response.ok) continue;
@@ -257,21 +266,38 @@ function isDeltaPreset(config) {
 }
 
 function getOverlayContext(config = loadConfig()) {
+  const deltaToolsEnabled = config.deltaToolsEnabled !== false;
+  const showStatus = config.overlayShowStatus !== false;
   const mode = normalizeOverlayContentMode(config.overlayContentMode);
   const detectedProcess = processDetector.getCurrentStatus().currentProcess || '';
   const deltaDetected = detectedProcess === 'deltaforceclient-win64-shipping.exe';
   const deltaSelected = isDeltaPreset(config);
-  const showPasswords = mode === 'delta' || (mode === 'auto' && (deltaDetected || deltaSelected));
-  const reason = mode === 'delta'
-    ? 'manual'
-    : mode === 'clock'
-      ? 'clock-only'
-      : deltaDetected
-        ? 'game-detected'
-        : deltaSelected
-          ? 'delta-preset'
-          : 'other-preset';
-  return { mode, showPasswords, reason, detectedProcess };
+  const showPasswords = deltaToolsEnabled && (mode === 'delta' || (mode === 'auto' && (deltaDetected || deltaSelected)));
+  const reason = !deltaToolsEnabled
+    ? 'extension-disabled'
+    : mode === 'delta'
+      ? 'manual'
+      : mode === 'clock'
+        ? 'clock-only'
+        : deltaDetected
+          ? 'game-detected'
+          : deltaSelected
+            ? 'delta-preset'
+            : 'other-preset';
+  const interceptionMode = globalModeEnabled ? 'on' : autoModeEnabled ? 'auto' : 'off';
+  const activePreset = getPresetById(config.currentPreset || config.draftSourcePreset, config);
+  const presetName = activePreset?.name || '自定义规则';
+  return {
+    mode,
+    showPasswords,
+    reason,
+    detectedProcess,
+    deltaToolsEnabled,
+    showStatus,
+    interceptionMode,
+    hookActive: getHookStatus().active,
+    presetName
+  };
 }
 
 function resizeOverlayForContext(showPasswords) {
@@ -325,27 +351,38 @@ async function refreshDailyPasswords() {
 
 function createWindow() {
   const { width: workWidth, height: workHeight } = screen.getPrimaryDisplay().workAreaSize;
-  const windowWidth = Math.min(1180, Math.floor(workWidth * 0.94));
-  const windowHeight = Math.min(860, Math.floor(workHeight * 0.92));
+  const windowWidth = Math.min(1160, Math.floor(workWidth * 0.92));
+  const windowHeight = Math.min(840, Math.floor(workHeight * 0.90));
+  const pngIconPath = path.join(__dirname, '../../assets/app-icon.png');
+  const icoIconPath = path.join(__dirname, '../../assets/app-icon.ico');
+  const windowIcon = fs.existsSync(pngIconPath) ? pngIconPath : icoIconPath;
 
   mainWindow = new BrowserWindow({
     width: windowWidth,
     height: windowHeight,
     resizable: true,
-    minWidth: windowWidth,
-    minHeight: 560,
+    minWidth: 860,
+    minHeight: 600,
+    backgroundColor: '#000000',
     show: !isStartupLaunch,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
       nodeIntegration: false
     },
-    icon: path.join(__dirname, '../../assets/delta-force-icon.jpg'),
-    title: '哨兵'
+    icon: windowIcon,
+    title: '键控'
   });
 
   mainWindow.setMenuBarVisibility(false);
   mainWindow.loadFile(path.join(__dirname, '../renderer/index.html'));
+
+  mainWindow.on('close', (event) => {
+    if (!isQuitting && loadConfig().closeToTray !== false) {
+      event.preventDefault();
+      mainWindow.hide();
+    }
+  });
 
   mainWindow.on('closed', () => {
     mainWindow = null;
@@ -464,46 +501,220 @@ function createOverlayWindow() {
   return overlayWindow;
 }
 
-function createTray() {
-  const iconPath = path.join(__dirname, '../../assets/app-icon.ico');
-  if (!fs.existsSync(iconPath)) {
-    tray = new Tray(path.join(__dirname, '../../assets/delta-force-icon.jpg'));
-  } else {
-    tray = new Tray(iconPath);
+function buildRendererStateSnapshot(config = loadConfig()) {
+  return {
+    blockedKeys: config.blockedKeys || [],
+    blockedCombos: config.blockedCombos || [],
+    autoMode: autoModeEnabled,
+    globalMode: globalModeEnabled,
+    currentPreset: config.currentPreset || null,
+    draftSourcePreset: config.draftSourcePreset || null,
+    closeToTray: config.closeToTray !== false,
+    deltaToolsEnabled: config.deltaToolsEnabled !== false,
+    overlayEnabled: config.overlayEnabled !== false,
+    overlayAlwaysOnTop: config.overlayAlwaysOnTop !== false,
+    overlayShowStatus: config.overlayShowStatus !== false,
+    overlayAppearance: normalizeOverlayAppearance(config.overlayAppearance),
+    overlayContentMode: normalizeOverlayContentMode(config.overlayContentMode),
+    overlayContext: getOverlayContext(config),
+    favoriteGunCodes: Array.isArray(config.favoriteGunCodes) ? config.favoriteGunCodes : [],
+    hookActive: getHookStatus().active,
+    detectorStatus: processDetector.getCurrentStatus(),
+    presets: getAllAvailablePresets(config)
+  };
+}
+
+function notifyRendererStateSynced(config = loadConfig()) {
+  if (mainWindow && !mainWindow.isDestroyed() && !mainWindow.webContents.isDestroyed()) {
+    mainWindow.webContents.send('state-synced', buildRendererStateSnapshot(config));
   }
+}
+
+function getTrayStatusSummary(config = loadConfig()) {
+  const activePreset = getPresetById(config.currentPreset || config.draftSourcePreset, config);
+  const presetName = activePreset?.name || '自定义规则';
+  const hookActive = getHookStatus().active;
+  const detectorStatus = processDetector.getCurrentStatus();
+  const hasBlocking = (config.blockedKeys || []).length > 0 || (config.blockedCombos || []).length > 0;
+
+  let statusLabel = '拦截已关闭';
+  if (globalModeEnabled && hookActive && hasBlocking) statusLabel = '拦截已开启';
+  else if (autoModeEnabled && hookActive && hasBlocking) statusLabel = '游戏中拦截';
+  else if (autoModeEnabled && detectorStatus.currentProcess) statusLabel = '钩子未启动';
+  else if (autoModeEnabled && detectorStatus.lastError) statusLabel = '检测失败';
+  else if (autoModeEnabled) statusLabel = '等待游戏运行';
+  else if (globalModeEnabled && !hookActive) statusLabel = '钩子未启动';
+  else if (globalModeEnabled) statusLabel = '未配置按键';
+
+  return { statusLabel, presetName };
+}
+
+async function applyInterceptionMode(mode) {
+  const normalizedMode = ['on', 'auto', 'off'].includes(mode) ? mode : 'off';
+  const config = loadConfig();
+  processDetector.stopDetection();
+  autoModeEnabled = normalizedMode === 'auto';
+  globalModeEnabled = normalizedMode === 'on';
+  config.interceptionMode = normalizedMode;
+  config.autoMode = autoModeEnabled;
+  config.globalMode = globalModeEnabled;
+  saveConfig(config);
+
+  updateAutoModeTargets(config);
+  await updateHookState();
+
+  if (autoModeEnabled) {
+    await processDetector.startDetection();
+    await updateHookState();
+  }
+
+  sendOverlayContext();
+  rebuildTrayMenu();
+
+  return {
+    success: true,
+    mode: normalizedMode,
+    autoMode: autoModeEnabled,
+    globalMode: globalModeEnabled,
+    hookActive: getHookStatus().active,
+    detectorStatus: processDetector.getCurrentStatus()
+  };
+}
+
+function rebuildTrayMenu() {
+  if (!tray || tray.isDestroyed()) return;
+  const config = loadConfig();
+  const { statusLabel, presetName } = getTrayStatusSummary(config);
+  const currentMode = globalModeEnabled ? 'on' : autoModeEnabled ? 'auto' : 'off';
+  const userPresets = getUserPresets(config);
+  const systemPresets = getAllPresets();
+
+  const presetSubmenu = [];
+  if (userPresets.length > 0) {
+    userPresets.forEach(preset => {
+      presetSubmenu.push({
+        label: preset.name,
+        type: 'radio',
+        checked: config.currentPreset === preset.id,
+        click: async () => {
+          applyPreset(preset.id);
+          await refreshAutoModeState();
+          rebuildTrayMenu();
+          notifyRendererStateSynced();
+        }
+      });
+    });
+    presetSubmenu.push({ type: 'separator' });
+  }
+  systemPresets.forEach(preset => {
+    presetSubmenu.push({
+      label: preset.name,
+      type: 'radio',
+      checked: config.currentPreset === preset.id,
+      click: async () => {
+        applyPreset(preset.id);
+        await refreshAutoModeState();
+        rebuildTrayMenu();
+        notifyRendererStateSynced();
+      }
+    });
+  });
 
   const contextMenu = Menu.buildFromTemplate([
     {
-      label: '显示窗口',
+      label: `状态：${statusLabel} · ${presetName}`,
+      enabled: false
+    },
+    { type: 'separator' },
+    {
+      label: '开启拦截',
+      type: 'radio',
+      checked: currentMode === 'on',
+      click: async () => {
+        await applyInterceptionMode('on');
+        notifyRendererStateSynced();
+      }
+    },
+    {
+      label: '游戏运行时',
+      type: 'radio',
+      checked: currentMode === 'auto',
+      click: async () => {
+        await applyInterceptionMode('auto');
+        notifyRendererStateSynced();
+      }
+    },
+    {
+      label: '关闭拦截',
+      type: 'radio',
+      checked: currentMode === 'off',
+      click: async () => {
+        await applyInterceptionMode('off');
+        notifyRendererStateSynced();
+      }
+    },
+    { type: 'separator' },
+    {
+      label: '快速切换预设',
+      submenu: presetSubmenu
+    },
+    {
+      label: '桌面悬浮窗',
+      type: 'checkbox',
+      checked: config.overlayEnabled !== false,
+      click: (menuItem) => {
+        const latest = loadConfig();
+        latest.overlayEnabled = Boolean(menuItem.checked);
+        saveConfig(latest);
+        if (latest.overlayEnabled) {
+          createOverlayWindow();
+        } else if (overlayWindow && !overlayWindow.isDestroyed()) {
+          overlayWindow.destroy();
+        }
+        rebuildTrayMenu();
+        notifyRendererStateSynced(latest);
+      }
+    },
+    { type: 'separator' },
+    {
+      label: '显示主窗口',
       click: () => {
-        if (mainWindow) {
+        if (mainWindow && !mainWindow.isDestroyed()) {
+          if (mainWindow.isMinimized()) mainWindow.restore();
           mainWindow.show();
           mainWindow.focus();
         }
       }
     },
     {
-      label: '退出',
+      label: '退出键控',
       click: () => {
-        if (mainWindow) {
-          mainWindow.destroy();
-        }
+        isQuitting = true;
+        if (mainWindow && !mainWindow.isDestroyed()) mainWindow.destroy();
+        if (overlayWindow && !overlayWindow.isDestroyed()) overlayWindow.destroy();
         app.quit();
       }
     }
   ]);
 
-  tray.setToolTip('哨兵');
+  tray.setToolTip(`键控 · ${statusLabel}（${presetName}）`);
   tray.setContextMenu(contextMenu);
+}
+
+function createTray() {
+  const iconPath = path.join(__dirname, '../../assets/app-icon.ico');
+  const pngFallback = path.join(__dirname, '../../assets/app-icon.png');
+  tray = new Tray(fs.existsSync(iconPath) ? iconPath : pngFallback);
+  rebuildTrayMenu();
 
   tray.on('click', () => {
-    if (mainWindow) {
-      if (mainWindow.isVisible()) {
-        mainWindow.hide();
-      } else {
-        mainWindow.show();
-        mainWindow.focus();
-      }
+    if (!mainWindow || mainWindow.isDestroyed()) return;
+    if (mainWindow.isVisible()) {
+      mainWindow.hide();
+    } else {
+      if (mainWindow.isMinimized()) mainWindow.restore();
+      mainWindow.show();
+      mainWindow.focus();
     }
   });
 }
@@ -659,6 +870,8 @@ async function performHookStateUpdate() {
   if (mainWindow && !mainWindow.isDestroyed() && !mainWindow.webContents.isDestroyed()) {
     mainWindow.webContents.send('hook-status-changed', getHookStatus());
   }
+  sendOverlayContext();
+  rebuildTrayMenu();
 }
 
 app.whenReady().then(async () => {
@@ -674,6 +887,7 @@ app.whenReady().then(async () => {
     if (mainWindow && !mainWindow.isDestroyed()) {
       mainWindow.webContents.send('hook-status-changed', status);
     }
+    rebuildTrayMenu();
   });
 
   const config = loadConfig();
@@ -818,6 +1032,7 @@ ipcMain.handle('get-config', async () => {
     saveConfig(config);
   }
   return {
+    appVersion: app.getVersion(),
     blockedKeys: config.blockedKeys || [],
     blockedCombos: config.blockedCombos || [],
     autoMode: config.autoMode || false,
@@ -826,14 +1041,44 @@ ipcMain.handle('get-config', async () => {
     currentPreset: config.currentPreset || null,
     draftSourcePreset: config.draftSourcePreset || null,
     minimizeToTray: config.minimizeToTray !== false,
+    closeToTray: config.closeToTray !== false,
+    deltaToolsEnabled: config.deltaToolsEnabled !== false,
     overlayEnabled: config.overlayEnabled !== false,
     overlayAlwaysOnTop: config.overlayAlwaysOnTop !== false,
+    overlayShowStatus: config.overlayShowStatus !== false,
     overlayAppearance: normalizeOverlayAppearance(config.overlayAppearance),
     overlayContentMode: normalizeOverlayContentMode(config.overlayContentMode),
     overlayContext: getOverlayContext(config),
+    favoriteGunCodes: Array.isArray(config.favoriteGunCodes) ? config.favoriteGunCodes : [],
     hookActive: getHookStatus().active,
     detectorStatus: processDetector.getCurrentStatus()
   };
+});
+
+ipcMain.handle('get-app-info', () => {
+  return {
+    name: '键控',
+    version: app.getVersion(),
+    platform: process.platform
+  };
+});
+
+ipcMain.handle('get-running-processes', async () => {
+  try {
+    const processes = await processDetector.getAllRunningProcesses();
+    return {
+      success: true,
+      processes,
+      filteredProcesses: processDetector.filterSelectableProcesses(processes)
+    };
+  } catch (error) {
+    return {
+      success: false,
+      error: error.message || '无法读取当前运行进程',
+      processes: [],
+      filteredProcesses: []
+    };
+  }
 });
 
 ipcMain.handle('get-all-presets', () => {
@@ -914,13 +1159,17 @@ ipcMain.handle('export-config', async () => {
       })),
       settings: {
         autoStart: config.autoStart || false,
-        minimizeToTray: config.minimizeToTray !== false
-      }
+        minimizeToTray: config.minimizeToTray !== false,
+        closeToTray: config.closeToTray !== false,
+        deltaToolsEnabled: config.deltaToolsEnabled !== false,
+        overlayShowStatus: config.overlayShowStatus !== false
+      },
+      favoriteGunCodes: Array.isArray(config.favoriteGunCodes) ? config.favoriteGunCodes : []
     };
 
     const result = await dialog.showSaveDialog(mainWindow, {
       title: '导出配置',
-      defaultPath: `哨兵配置_${new Date().toISOString().slice(0, 10)}.json`,
+      defaultPath: `键控配置_${new Date().toISOString().slice(0, 10)}.json`,
       filters: [{ name: 'JSON 配置文件', extensions: ['json'] }]
     });
 
@@ -979,6 +1228,19 @@ ipcMain.handle('import-config', async () => {
       if (typeof data.settings.minimizeToTray === 'boolean') {
         config.minimizeToTray = data.settings.minimizeToTray;
       }
+      if (typeof data.settings.closeToTray === 'boolean') {
+        config.closeToTray = data.settings.closeToTray;
+      }
+      if (typeof data.settings.deltaToolsEnabled === 'boolean') {
+        config.deltaToolsEnabled = data.settings.deltaToolsEnabled;
+      }
+      if (typeof data.settings.overlayShowStatus === 'boolean') {
+        config.overlayShowStatus = data.settings.overlayShowStatus;
+      }
+      imported++;
+    }
+    if (Array.isArray(data.favoriteGunCodes)) {
+      config.favoriteGunCodes = [...new Set(data.favoriteGunCodes.map(id => String(id).trim()).filter(Boolean))];
       imported++;
     }
 
@@ -1155,59 +1417,11 @@ ipcMain.handle('set-blocked-combos', async (event, combos, draftSourcePreset) =>
 });
 
 ipcMain.handle('toggle-auto-mode', async (event, enabled) => {
-  const config = loadConfig();
-  processDetector.stopDetection();
-  autoModeEnabled = Boolean(enabled);
-  globalModeEnabled = false;
-  config.interceptionMode = autoModeEnabled ? 'auto' : 'off';
-  config.autoMode = autoModeEnabled;
-  config.globalMode = false;
-  saveConfig(config);
-
-  updateAutoModeTargets(config);
-  await updateHookState();
-
-  if (autoModeEnabled) {
-    await processDetector.startDetection();
-    await updateHookState();
-  }
-
-  const status = getHookStatus();
-  return {
-    success: true,
-    autoMode: autoModeEnabled,
-    globalMode: false,
-    hookActive: status.active,
-    detectorStatus: processDetector.getCurrentStatus()
-  };
+  return applyInterceptionMode(enabled ? 'auto' : 'off');
 });
 
 ipcMain.handle('toggle-global-mode', async (event, enabled) => {
-  const config = loadConfig();
-  processDetector.stopDetection();
-  autoModeEnabled = false;
-  config.autoMode = false;
-  globalModeEnabled = Boolean(enabled);
-  config.interceptionMode = globalModeEnabled ? 'on' : 'off';
-  config.globalMode = globalModeEnabled;
-  saveConfig(config);
-
-  console.log('[全局模式] 切换为:', enabled);
-  console.log('[全局模式] blockedKeys:', config.blockedKeys);
-  console.log('[全局模式] blockedCombos:', config.blockedCombos);
-
-  await updateHookState();
-
-  const status = getHookStatus();
-  console.log('[全局模式] 切换后钩子状态:', status);
-
-  return {
-    success: true,
-    globalMode: globalModeEnabled,
-    autoMode: false,
-    hookActive: status.active,
-    detectorStatus: processDetector.getCurrentStatus()
-  };
+  return applyInterceptionMode(enabled ? 'on' : 'off');
 });
 
 ipcMain.handle('toggle-auto-start', async (event, enabled) => {
@@ -1233,13 +1447,51 @@ ipcMain.handle('set-overlay-enabled', (event, enabled) => {
   const config = loadConfig();
   config.overlayEnabled = Boolean(enabled);
   saveConfig(config);
-  if (enabled) {
+  if (config.overlayEnabled) {
     createOverlayWindow();
-  } else {
-    clearTimeout(passwordRefreshTimer);
-    if (overlayWindow && !overlayWindow.isDestroyed()) overlayWindow.destroy();
+  } else if (overlayWindow && !overlayWindow.isDestroyed()) {
+    // 仅销毁桌面悬浮窗，保留每日密码轮询定时器以持续同步 Xbox Game Bar 小组件
+    overlayWindow.destroy();
   }
+  rebuildTrayMenu();
   return { enabled: config.overlayEnabled };
+});
+
+ipcMain.handle('set-close-to-tray', (event, enabled) => {
+  const config = loadConfig();
+  config.closeToTray = Boolean(enabled);
+  saveConfig(config);
+  return { closeToTray: config.closeToTray };
+});
+
+ipcMain.handle('set-delta-tools-enabled', (event, enabled) => {
+  const config = loadConfig();
+  config.deltaToolsEnabled = Boolean(enabled);
+  saveConfig(config);
+  sendOverlayContext();
+  rebuildTrayMenu();
+  return {
+    deltaToolsEnabled: config.deltaToolsEnabled,
+    overlayContext: getOverlayContext(config)
+  };
+});
+
+ipcMain.handle('set-overlay-show-status', (event, enabled) => {
+  const config = loadConfig();
+  config.overlayShowStatus = Boolean(enabled);
+  saveConfig(config);
+  sendOverlayContext();
+  return {
+    overlayShowStatus: config.overlayShowStatus,
+    overlayContext: getOverlayContext(config)
+  };
+});
+
+ipcMain.handle('set-favorite-gun-codes', (event, ids) => {
+  const config = loadConfig();
+  config.favoriteGunCodes = [...new Set((Array.isArray(ids) ? ids : []).map(id => String(id).trim()).filter(Boolean))];
+  saveConfig(config);
+  return { favoriteGunCodes: config.favoriteGunCodes };
 });
 
 ipcMain.handle('set-overlay-always-on-top', (event, enabled) => {

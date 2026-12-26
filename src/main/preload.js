@@ -7,6 +7,15 @@ try {
 
   contextBridge.exposeInMainWorld('electronAPI', {
     getConfig: () => ipcRenderer.invoke('get-config'),
+    getAppInfo: () => ipcRenderer.invoke('get-app-info'),
+    getRunningProcesses: () => ipcRenderer.invoke('get-running-processes'),
+    setCloseToTray: (enabled) => ipcRenderer.invoke('set-close-to-tray', enabled),
+    setDeltaToolsEnabled: (enabled) => ipcRenderer.invoke('set-delta-tools-enabled', enabled),
+    setOverlayShowStatus: (enabled) => ipcRenderer.invoke('set-overlay-show-status', enabled),
+    setFavoriteGunCodes: (ids) => ipcRenderer.invoke('set-favorite-gun-codes', ids),
+    onStateSynced: (callback) => {
+      ipcRenderer.on('state-synced', (event, snapshot) => callback(snapshot));
+    },
     setBlockedKeys: (keys, draftSourcePreset) => ipcRenderer.invoke('set-blocked-keys', keys, draftSourcePreset),
     setBlockedCombos: (combos, draftSourcePreset) => ipcRenderer.invoke('set-blocked-combos', combos, draftSourcePreset),
     getHookStatus: () => ipcRenderer.invoke('get-hook-status'),

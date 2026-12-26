@@ -21,6 +21,9 @@ const dateFormatter = new Intl.DateTimeFormat('zh-CN', {
 });
 
 let timer = null;
+let lastPasswordStatus = '正在同步';
+let lastContext = null;
+
 function updateClock() {
   const now = new Date();
   timeElement.textContent = timeFormatter.format(now);
@@ -29,15 +32,48 @@ function updateClock() {
   timer = setTimeout(updateClock, 1000 - now.getMilliseconds());
 }
 
+function renderStatusLine() {
+  const showPasswords = Boolean(lastContext?.showPasswords);
+  const hookActive = Boolean(lastContext?.hookActive);
+  clock.classList.toggle('intercept-active', hookActive);
+
+  if (showPasswords) {
+    passwordState.textContent = lastPasswordStatus;
+    passwordState.classList.toggle('active', hookActive);
+    return;
+  }
+
+  if (lastContext?.showStatus === false) {
+    passwordState.style.display = 'none';
+    return;
+  }
+
+  passwordState.style.display = 'inline-block';
+  const presetName = lastContext?.presetName || '自定义规则';
+  const mode = lastContext?.interceptionMode || 'off';
+  if (hookActive) {
+    passwordState.textContent = `拦截中 · ${presetName}`;
+    passwordState.classList.add('active');
+  } else if (mode === 'auto') {
+    passwordState.textContent = `等待游戏 · ${presetName}`;
+    passwordState.classList.remove('active');
+  } else {
+    passwordState.textContent = '拦截已关闭';
+    passwordState.classList.remove('active');
+  }
+}
+
 window.electronAPI.onOverlayEditMode((enabled) => {
   clock.classList.toggle('editing', enabled);
 });
 
 window.electronAPI.onDailyPasswords(data => {
   const entries = Array.isArray(data?.entries) ? data.entries : [];
-  passwordState.textContent = entries.length > 0
+  lastPasswordStatus = entries.length > 0
     ? (data.stale ? '缓存数据' : '已同步')
     : '待更新';
+
+  renderStatusLine();
 
   if (entries.length === 0) {
     passwordGrid.innerHTML = '<div class="password-empty">今日密码待数据源更新</div>';
@@ -68,11 +104,15 @@ window.electronAPI.onOverlayAppearance(appearance => {
 });
 
 window.electronAPI.onOverlayContext(context => {
+  lastContext = context || null;
   const showPasswords = Boolean(context?.showPasswords);
   clock.classList.toggle('clock-only', !showPasswords);
   passwordPanel.classList.toggle('clock-only', !showPasswords);
   overlayLabel.textContent = showPasswords ? '今日密码' : '当前时间';
-  passwordState.textContent = showPasswords ? passwordState.textContent : '通用悬浮';
+  if (showPasswords) {
+    passwordState.style.display = 'inline-block';
+  }
+  renderStatusLine();
 });
 
 finishButton.addEventListener('click', () => {

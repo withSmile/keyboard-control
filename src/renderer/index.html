@@ -3,453 +3,597 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>哨兵</title>
+  <title>键控</title>
+  <link rel="icon" type="image/png" href="../../assets/app-icon.png">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
   <div class="app">
-    <header class="header">
-      <div class="header-content">
-        <div class="logo">
-          <div class="logo-icon">
-            <img src="../../assets/delta-force-icon.jpg" alt="Delta Force" style="width:100%;height:100%;object-fit:cover;border-radius:4px;">
-          </div>
-          <div class="logo-text">
-            <h1>哨兵</h1>
-            <p>SENTINEL · 战术按键管控</p>
-          </div>
+    <!-- 顶部玻璃导航 -->
+    <header class="glass-nav">
+      <div class="nav-brand">
+        <div class="logo-icon">
+          <img src="../../assets/app-icon.png" alt="键控图标">
         </div>
-        <div class="status-badge" id="statusBadge">
-          <span class="status-dot"></span>
-          <span class="status-text">待机中</span>
+        <div class="brand-text">
+          <h1>键控</h1>
+          <span>KEYCONTROL</span>
         </div>
+      </div>
+
+      <nav class="tabs" aria-label="主导航">
+        <button type="button" class="tab-btn active" data-tab="presets">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="3" width="7" height="7" rx="1.5"/>
+            <rect x="14" y="3" width="7" height="7" rx="1.5"/>
+            <rect x="3" y="14" width="7" height="7" rx="1.5"/>
+            <rect x="14" y="14" width="7" height="7" rx="1.5"/>
+          </svg>
+          <span>预设方案</span>
+        </button>
+        <button type="button" class="tab-btn" data-tab="keys">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="2" y="5" width="20" height="14" rx="2"/>
+            <path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M7 13h10"/>
+          </svg>
+          <span>按键配置</span>
+        </button>
+        <button type="button" class="tab-btn" data-tab="guncodes" id="gunCodesTabBtn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="9"/>
+            <path d="M12 3v4M12 17v4M3 12h4M17 12h4"/>
+          </svg>
+          <span>改枪码</span>
+        </button>
+        <button type="button" class="tab-btn" data-tab="settings">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="3"/>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+          </svg>
+          <span>系统设置</span>
+        </button>
+      </nav>
+
+      <div class="status-badge" id="statusBadge" aria-live="polite">
+        <span class="status-dot"></span>
+        <span class="status-text">待机中</span>
       </div>
     </header>
 
-    <div class="tabs">
-      <button class="tab-btn active" data-tab="presets">
-        <svg style="width:14px;height:14px;display:inline-block;vertical-align:-2px;margin-right:6px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M12 2l2.39 4.84L20 7.74l-4 3.9.94 5.48L12 14.77 7.06 17.12 8 11.64l-4-3.9 5.61-.9L12 2z"/>
-        </svg>
-        作战预设
-      </button>
-      <button class="tab-btn" data-tab="keys">
-        <svg style="width:14px;height:14px;display:inline-block;vertical-align:-2px;margin-right:6px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <rect x="2" y="6" width="20" height="12" rx="1"/>
-          <path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01"/>
-          <path d="M6 14h.01M10 14h.01M14 14h.01M18 14h.01"/>
-        </svg>
-        按键配置
-      </button>
-      <button class="tab-btn" data-tab="settings">
-        <svg style="width:14px;height:14px;display:inline-block;vertical-align:-2px;margin-right:6px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <circle cx="12" cy="12" r="3"/>
-          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/>
-        </svg>
-        系统设置
-      </button>
-      <button class="tab-btn" data-tab="guncodes">
-        <svg style="width:14px;height:14px;display:inline-block;vertical-align:-2px;margin-right:6px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>
-          <rect x="2" y="18" width="8" height="4" rx="1"/>
-          <path d="M12 18h4"/>
-        </svg>
-        改枪码
-      </button>
-    </div>
-
-    <div class="tab-content active" id="tab-presets">
-      <section class="mode-section">
-        <div class="mode-heading">
-          <div>
-            <h2>按键拦截</h2>
-            <p>手动控制当前规则是否生效</p>
-          </div>
-          <div class="mode-segmented" role="radiogroup" aria-label="按键拦截模式">
-            <button type="button" class="mode-option" data-mode="on" role="radio" aria-checked="false"><strong>开启拦截</strong><span>当前规则立即生效</span></button>
-            <button type="button" class="mode-option" data-mode="auto" role="radio" aria-checked="false"><strong>游戏运行时</strong><span>检测到预设进程才生效</span></button>
-            <button type="button" class="mode-option" data-mode="off" role="radio" aria-checked="false"><strong>关闭拦截</strong><span>立即停止按键拦截</span></button>
-          </div>
+    <!-- 全局常驻控制栏：任何页面都能一键切换模式并看清状态 -->
+    <section class="global-control-bar" aria-label="全局拦截控制">
+      <div class="control-summary">
+        <div class="control-preset-line">
+          <span class="control-label">CURRENT PRESET</span>
+          <strong id="activePresetSummary">基础Win键锁定</strong>
+          <span class="rule-pill" id="activeRuleSummary">0 单键 · 0 组合</span>
         </div>
-        <div class="intercept-status" id="interceptStatus">
-          <span class="intercept-status-icon">⏳</span>
+        <div class="intercept-status" id="interceptStatus" aria-live="polite">
+          <span class="intercept-status-icon" aria-hidden="true">○</span>
           <span class="intercept-status-text">正在读取拦截状态...</span>
         </div>
-      </section>
+      </div>
 
-      <section class="presets-section">
-        <div class="presets-search-wrapper">
-          <input type="text" id="presetSearchInput" placeholder="搜索预设..." autocomplete="off">
-        </div>
-        <div class="presets-heading">
-          <h3 class="section-title">系统预设</h3>
-          <div class="preset-heading-actions">
-            <button class="preset-btn" id="saveCurrentPresetBtn" hidden>另存为用户预设</button>
+      <div class="mode-segmented" role="radiogroup" aria-label="按键拦截模式">
+        <button type="button" class="mode-option" data-mode="on" role="radio" aria-checked="false">
+          <strong>开启拦截</strong>
+          <span>立即全局生效</span>
+        </button>
+        <button type="button" class="mode-option" data-mode="auto" role="radio" aria-checked="false">
+          <strong>游戏运行时</strong>
+          <span>检测到进程自动生效</span>
+        </button>
+        <button type="button" class="mode-option" data-mode="off" role="radio" aria-checked="false">
+          <strong>关闭拦截</strong>
+          <span>停止所有屏蔽</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- 主内容舞台 -->
+    <main class="stage-main">
+      <!-- Tab 1: 预设方案 -->
+      <div class="tab-content active" id="tab-presets">
+        <div class="page-intro">
+          <div>
+            <span class="kicker">PROFILES</span>
+            <h2>预设方案</h2>
           </div>
+          <p class="page-subtitle">选择内置模板快速防误触，或创建绑定游戏进程的专属配置。</p>
         </div>
-        <div class="preset-groups" id="systemPresetsGrid"></div>
 
-        <div class="presets-heading user-presets-heading">
-          <h3 class="section-title">我的预设</h3>
-          <div class="preset-heading-actions">
-            <button class="preset-btn preset-btn-primary" id="createPresetBtn"><span aria-hidden="true">＋</span> 新增预设</button>
+        <section class="presets-toolbar">
+          <div class="input-with-icon presets-search-wrapper">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="8"/>
+              <path d="m21 21-4.3-4.3"/>
+            </svg>
+            <input type="text" id="presetSearchInput" placeholder="搜索预设名称、描述或进程名..." autocomplete="off">
           </div>
-        </div>
-        <div class="preset-groups" id="userPresetsGrid"></div>
-      </section>
-    </div>
 
-    <div class="tab-content" id="tab-keys">
-      <section class="custom-section">
-        <div class="custom-header">
-          <h3 class="section-title">自定义屏蔽按键</h3>
-          <span class="preset-tag" id="currentPresetTag" style="display:none;"></span>
+          <div class="filter-pills" id="presetFilterPills" role="group" aria-label="预设筛选">
+            <button type="button" class="pill-btn active" data-preset-filter="all">全部</button>
+            <button type="button" class="pill-btn" data-preset-filter="process">自动识别</button>
+            <button type="button" class="pill-btn" data-preset-filter="general">通用模板</button>
+            <button type="button" class="pill-btn" data-preset-filter="user">我的预设</button>
+          </div>
+
+          <div class="toolbar-actions">
+            <button type="button" class="btn btn-secondary" id="saveCurrentPresetBtn" hidden>另存为我的预设</button>
+            <button type="button" class="btn btn-primary" id="createPresetBtn">＋ 新增预设</button>
+          </div>
+        </section>
+
+        <section class="preset-block" id="userPresetsSection">
+          <div class="block-heading">
+            <h3>我的预设</h3>
+            <span class="count-badge" id="userPresetsCount">0</span>
+          </div>
+          <div class="preset-groups" id="userPresetsGrid"></div>
+        </section>
+
+        <section class="preset-block" id="systemPresetsSection">
+          <div class="block-heading">
+            <h3>内置预设</h3>
+            <span class="count-badge" id="systemPresetsCount">0</span>
+          </div>
+          <div class="preset-groups" id="systemPresetsGrid"></div>
+        </section>
+      </div>
+
+      <!-- Tab 2: 按键配置 -->
+      <div class="tab-content" id="tab-keys">
+        <div class="page-intro">
+          <div>
+            <span class="kicker">KEY MAPPING</span>
+            <div class="title-with-tag">
+              <h2>按键配置</h2>
+              <span class="preset-tag" id="currentPresetTag" style="display:none;"></span>
+            </div>
+          </div>
+          <p class="page-subtitle">点击虚拟键帽或使用快捷胶囊，即刻配置单键与组合键拦截规则。</p>
         </div>
+
         <div class="preset-draft-notice" id="presetDraftNotice" hidden>
           <span id="presetDraftNoticeText"></span>
-          <button type="button" class="preset-btn preset-btn-primary" id="saveDraftPresetBtn">另存为用户预设</button>
+          <button type="button" class="btn btn-primary btn-sm" id="saveDraftPresetBtn">复制为我的预设</button>
         </div>
-        <div class="quick-actions">
-          <div class="layout-toggle">
-            <button class="layout-btn active" data-layout="tkl">TKL</button>
-            <button class="layout-btn" data-layout="full">全尺寸</button>
-            <button class="layout-btn" data-layout="grid">网格</button>
-          </div>
-          <div class="search-box">
-            <input type="text" id="searchInput" placeholder="搜索按键...">
-          </div>
-        </div>
-        <div class="keyboard-container" id="keyboardContainer">
-          <div class="keyboard-main" id="keyboardMain"></div>
-          <div class="keyboard-numpad" id="keyboardNumpad" style="display:none;"></div>
-        </div>
-        <div class="keys-grid" id="keysGrid" style="display:none;"></div>
-        <div class="category-tabs" id="categoryTabs" style="display:none;"></div>
-        <div class="keyboard-footer-actions">
-          <button class="preset-btn" id="clearBtn">清空配置</button>
-          <button class="preset-btn" id="saveKeyConfigBtn">保存配置</button>
-          <button class="preset-btn" id="captureKeyBtn">按键录入</button>
-          <button class="preset-btn preset-btn-primary" id="addComboBtn">添加组合键</button>
-        </div>
-      </section>
 
-      <section class="selected-section">
-        <div class="section-header">
-          <h3 class="section-title">已锁定按键</h3>
-          <span class="count-badge" id="selectedCount">0</span>
-        </div>
-        <div class="selected-keys" id="selectedKeys">
-          <div class="empty-state">
-            <p>未配置屏蔽按键</p>
-            <span>从上方点击按键添加至锁定列表</span>
+        <!-- 常用防误触一键快捷区 -->
+        <section class="surface-card quick-block-card" aria-label="常用防误触快捷键">
+          <div class="card-head-row">
+            <div>
+              <span class="kicker">QUICK TOGGLE</span>
+              <h3>常用防误触一键开关</h3>
+            </div>
+            <span class="muted-hint">点击即可添加或移除常见误触按键与系统组合键</span>
           </div>
-        </div>
-      </section>
-    </div>
+          <div class="quick-block-grid" id="quickBlockBar"></div>
+        </section>
 
-    <div class="tab-content" id="tab-settings">
-      <section class="settings-section">
-        <h3 class="section-title">基础配置</h3>
+        <!-- 虚拟键盘卡片 -->
+        <section class="surface-card keyboard-card">
+          <div class="quick-actions">
+            <div class="layout-toggle" role="group" aria-label="键盘布局">
+              <button type="button" class="layout-btn active" data-layout="tkl">TKL 87键</button>
+              <button type="button" class="layout-btn" data-layout="full">全尺寸 104键</button>
+              <button type="button" class="layout-btn" data-layout="grid">分类列表</button>
+            </div>
 
-        <div class="setting-item">
-          <div class="setting-info">
-            <div class="setting-icon">
-              <svg style="width:18px;height:18px;" viewBox="0 0 24 24" fill="none" stroke="#f97316" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M5 12H3l9-9 9 9h-2v8h-4v-6h-6v6H7v-8z"/>
+            <div class="input-with-icon search-box">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="11" cy="11" r="8"/>
+                <path d="m21 21-4.3-4.3"/>
               </svg>
+              <input type="text" id="searchInput" placeholder="查找按键..." autocomplete="off">
             </div>
-            <div>
-              <h4>开机自启</h4>
-              <p>系统启动时自动运行本程序</p>
-            </div>
-          </div>
-          <label class="switch">
-            <input type="checkbox" id="autoStartToggle">
-            <span class="slider"></span>
-          </label>
-        </div>
 
-        <div class="setting-item">
-          <div class="setting-info">
-            <div class="setting-icon" aria-hidden="true">时</div>
-            <div>
-              <h4>桌面悬浮时钟</h4>
-              <p>在桌面和窗口化全屏游戏上显示当前时间</p>
+            <div class="keyboard-top-actions">
+              <button type="button" class="btn btn-secondary btn-sm" id="captureKeyBtn">按键录入</button>
+              <button type="button" class="btn btn-secondary btn-sm" id="addComboBtn">＋ 添加组合键</button>
             </div>
           </div>
-          <label class="switch">
-            <input type="checkbox" id="overlayEnabledToggle">
-            <span class="slider"></span>
-          </label>
-        </div>
 
-        <div class="overlay-content-module">
-          <div class="overlay-content-heading">
-            <div>
-              <span class="overlay-module-kicker">三角洲行动专属</span>
-              <h4>悬浮内容</h4>
-            </div>
-            <span class="overlay-context-status" id="overlayContextStatus">正在判断</span>
-          </div>
-          <div class="overlay-content-modes" role="radiogroup" aria-label="悬浮内容模式">
-            <button type="button" data-overlay-mode="auto" role="radio" aria-checked="true">
-              <strong>跟随预设</strong><span>按当前预设显示</span>
-            </button>
-            <button type="button" data-overlay-mode="clock" role="radio" aria-checked="false">
-              <strong>仅时间</strong><span>隐藏专属信息</span>
-            </button>
-            <button type="button" data-overlay-mode="delta" role="radio" aria-checked="false">
-              <strong>时间 + 密码</strong><span>始终显示三角洲密码</span>
-            </button>
-          </div>
-        </div>
-
-        <div class="setting-item" id="overlayTopmostSetting">
-          <div class="setting-info">
-            <div class="setting-icon" aria-hidden="true">顶</div>
-            <div>
-              <h4>悬浮时钟始终置顶</h4>
-              <p>让时钟保持在普通窗口和无边框全屏游戏上方</p>
+          <div class="keyboard-viewport" id="keyboardViewport">
+            <div class="keyboard-container" id="keyboardContainer">
+              <div class="keyboard-main" id="keyboardMain"></div>
+              <div class="keyboard-numpad" id="keyboardNumpad" style="display:none;"></div>
             </div>
           </div>
-          <label class="switch">
-            <input type="checkbox" id="overlayTopmostToggle">
-            <span class="slider"></span>
-          </label>
-        </div>
 
-        <div class="overlay-position-actions">
-          <span class="overlay-position-label">快速位置</span>
-          <div class="overlay-position-grid" aria-label="悬浮时钟快速位置">
-            <button type="button" data-overlay-position="top-left" title="左上角" aria-label="左上角">↖</button>
-            <button type="button" data-overlay-position="top-center" title="顶部居中" aria-label="顶部居中">↑</button>
-            <button type="button" data-overlay-position="top-right" title="右上角" aria-label="右上角">↗</button>
-            <button type="button" data-overlay-position="bottom-left" title="左下角" aria-label="左下角">↙</button>
-            <button type="button" data-overlay-position="bottom-center" title="底部居中" aria-label="底部居中">↓</button>
-            <button type="button" data-overlay-position="bottom-right" title="右下角" aria-label="右下角">↘</button>
+          <div class="category-tabs" id="categoryTabs" style="display:none;"></div>
+          <div class="keys-grid" id="keysGrid" style="display:none;"></div>
+
+          <div class="keyboard-footer-actions">
+            <div class="keyboard-legend">
+              <span class="legend-item"><i class="legend-dot"></i>未屏蔽</span>
+              <span class="legend-item"><i class="legend-dot active"></i>已锁定</span>
+            </div>
+            <div class="footer-btn-group">
+              <button type="button" class="btn btn-ghost btn-sm" id="revertKeyConfigBtn" disabled>撤销修改</button>
+              <button type="button" class="btn btn-secondary btn-sm" id="clearBtn">清空规则</button>
+              <button type="button" class="btn btn-primary btn-sm" id="saveKeyConfigBtn">保存配置</button>
+            </div>
           </div>
-          <button type="button" class="preset-btn" id="adjustOverlayPositionBtn">拖动微调</button>
-        </div>
+        </section>
 
-        <div class="overlay-appearance-controls" id="overlayAppearanceControls">
-          <label>
-            <span>背景深浅 <output id="overlayLightnessValue">27</output></span>
-            <input type="range" id="overlayLightnessRange" min="8" max="52" step="1" value="27">
-          </label>
-          <label>
-            <span>背景透明度 <output id="overlayOpacityValue">78%</output></span>
-            <input type="range" id="overlayOpacityRange" min="35" max="95" step="1" value="78">
-          </label>
-        </div>
-
-        <aside class="gamebar-guide" aria-labelledby="gamebarGuideTitle">
-          <div class="gamebar-guide-intro">
-            <span class="gamebar-guide-kicker">全屏游戏显示</span>
-            <h4 id="gamebarGuideTitle">独占全屏请使用“今日密码”小组件</h4>
-            <p>桌面悬浮窗仅适用于桌面、窗口化和无边框全屏。标准安装程序会在你确认证书风险后自动安装并打开小组件，无需开启开发者模式。</p>
+        <!-- 已锁定规则 -->
+        <section class="surface-card selected-section">
+          <div class="block-heading">
+            <h3>已锁定按键</h3>
+            <span class="count-badge" id="selectedCount">0</span>
           </div>
-          <ol class="gamebar-guide-steps">
-            <li><strong>安装器自动配置</strong><span>证书信任、小组件及运行依赖均由安装程序处理。</span></li>
-            <li><strong>随时快速打开</strong><span>按 Win + G 即可回到已安装的“今日密码”。</span></li>
-            <li><strong>需要常驻时固定</strong><span>点击标题栏图钉；这是 Game Bar 保留给当前用户的显示授权。</span></li>
-          </ol>
-          <p class="gamebar-guide-note">若系统精简版未包含 Xbox Game Bar，需先从 Microsoft Store 恢复该系统组件。使用小组件时请保持哨兵在后台运行。</p>
-        </aside>
-      </section>
-
-      <section class="settings-section">
-        <h3 class="section-title">配置管理</h3>
-        <div class="config-actions">
-          <button class="preset-btn" id="exportConfigBtn">
-            <span aria-hidden="true">⬇</span> 导出配置
-          </button>
-          <button class="preset-btn" id="importConfigBtn">
-            <span aria-hidden="true">⬆</span> 导入配置
-          </button>
-        </div>
-        <p class="settings-hint">导出可备份所有预设和屏蔽规则，导入会覆盖当前配置。</p>
-      </section>
-
-      <section class="settings-section">
-        <h3 class="section-title">使用说明</h3>
-        <ol class="usage-guide">
-          <li>
-            <div><h4>选择预设</h4><p>在“作战预设”中选择系统预设或个人预设。系统预设是只读模板，不能直接覆盖。</p></div>
-          </li>
-          <li>
-            <div><h4>新增个人预设</h4><p>点击“新增预设”创建空白预设，再点击卡片上的“配置”进入按键配置页。</p></div>
-          </li>
-          <li>
-            <div><h4>配置并保存</h4><p>在按键配置页选择要屏蔽的按键，点击“保存配置”即可生效。</p></div>
-          </li>
-        </ol>
-        <div class="usage-more-wrapper">
-          <button type="button" class="usage-toggle-btn" id="usageToggleBtn" aria-expanded="false">
-            <span class="usage-toggle-icon" aria-hidden="true">▸</span>
-            <span>更多操作说明</span>
-          </button>
-          <div class="usage-more-content" id="usageMoreContent" hidden>
-            <ol class="usage-guide" start="4">
-              <li>
-                <div><h4>修改系统预设</h4><p>先使用“另存为用户预设”生成个人副本，再修改副本中的单键和组合键。</p></div>
-              </li>
-              <li>
-                <div><h4>配置单键</h4><p>点击键盘画面可切换屏蔽状态；也可点击“按键录入”，直接按实体键盘完成添加或移除。</p></div>
-              </li>
-              <li>
-                <div><h4>配置组合键</h4><p>点击“添加组合键”后直接按下完整组合，确认识别结果后添加；也可手动选择修饰键和主键。</p></div>
-              </li>
-              <li>
-                <div><h4>保存与管理</h4><p>修改个人预设后点击“保存配置”。卡片底部可分别执行编辑、删除和配置。</p></div>
-              </li>
-              <li>
-                <div><h4>选择拦截模式</h4><p>“开启拦截”始终生效；“游戏运行时”仅在检测到当前预设的游戏进程后生效；“关闭拦截”立即解除。</p></div>
-              </li>
-              <li>
-                <div><h4>运行权限与限制</h4><p>游戏以管理员身份运行时，本软件也应使用相同权限启动。Windows 安全序列 Ctrl+Alt+Del 无法被拦截。</p></div>
-              </li>
-            </ol>
+          <div class="selected-keys" id="selectedKeys">
+            <div class="empty-state">
+              <p>未配置屏蔽按键</p>
+              <span>点击上方虚拟键帽或常用快捷开关即可添加</span>
+            </div>
           </div>
-        </div>
-      </section>
-
-      <section class="settings-section">
-        <h3 class="section-title">隐私说明</h3>
-        <div class="notice-panel">
-          <p>按键拦截、游戏进程名称检测和配置保存均在本机完成。程序不会记录按键内容，也不会上传按键配置或其他个人数据。</p>
-          <p>配置文件仅保存在当前 Windows 用户的应用数据目录；导出配置时，文件只会写入你选择的位置。</p>
-        </div>
-      </section>
-
-      <section class="settings-section">
-        <h3 class="section-title">兼容性提示</h3>
-        <div class="notice-panel notice-panel-warning">
-          <p>支持 Windows 10/11 x64。为拦截管理员权限游戏中的按键，程序启动时需要通过 Windows UAC 授权。</p>
-          <p>部分反作弊或安全软件可能限制键盘钩子；Ctrl+Alt+Del、登录界面和 UAC 安全桌面无法拦截。请在不需要拦截时及时点击“关闭拦截”。</p>
-        </div>
-      </section>
-
-      <section class="settings-section">
-        <h3 class="section-title">系统信息</h3>
-        <div class="about-info">
-          <p>哨兵 v1.6.5</p>
-          <p class="about-desc">基于 Windows 低级键盘钩子实现，系统级拦截指定按键。专为战术射击游戏优化，确保游戏过程中零误触干扰。</p>
-          <div class="author-info">
-            <div class="author-signature"><strong>withsmile</strong></div>
-            <div><span>联系邮箱</span><strong class="contact-value">2965866014@qq.com</strong></div>
-          </div>
-        </div>
-      </section>
-    </div>
-
-    <div class="tab-content" id="tab-guncodes">
-      <section class="guncodes-header-section">
-        <div class="guncodes-intro">
-          <div class="guncodes-intro-icon">🎯</div>
-          <div>
-            <h2>三角洲 · 顶尖主播改枪码</h2>
-            <p>收集 B站 / 抖音 / 虎牙 / 斗鱼 各大平台热门主播的精品改枪配置码，一键复制直接使用</p>
-          </div>
-        </div>
-        <div class="guncodes-stats" id="guncodesStats">
-          <div class="gun-stat-item"><strong id="totalCodesCount">0</strong><span>改枪码</span></div>
-          <div class="gun-stat-item"><strong id="totalWeaponsCount">0</strong><span>武器</span></div>
-          <div class="gun-stat-item"><strong id="totalStreamersCount">0</strong><span>主播</span></div>
-        </div>
-      </section>
-
-      <section class="guncodes-source-nav" aria-label="数据来源与外部工具">
-        <div class="source-nav-title">
-          <span class="source-nav-icon">🛰️</span>
-          <div>
-            <strong>数据来源·实时同步</strong>
-            <p>所有改枪码均来自以下平台官方公开数据库，可直接跳转查阅原始数据</p>
-          </div>
-        </div>
-        <div class="source-nav-links">
-          <a class="source-link source-link-sjz" href="https://sjz.upx8.com/gqm.html" target="_blank" rel="noopener noreferrer"
-             data-external-link="https://sjz.upx8.com/gqm.html"
-             onclick="window.__openExternalLink(this.dataset.externalLink, event);">
-            <span class="source-link-ico">📚</span>
-            <span class="source-link-text"><strong>外设编号数据库</strong><em>sjz.upx8.com · 708条实战验证总库</em></span>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="14" height="14" aria-hidden="true"><path d="M7 17L17 7M7 7h10v10"/></svg>
-          </a>
-          <a class="source-link source-link-delta" href="https://deltagamehub.com/weapons/build-codes" target="_blank" rel="noopener noreferrer"
-             data-external-link="https://deltagamehub.com/weapons/build-codes"
-             onclick="window.__openExternalLink(this.dataset.externalLink, event);">
-            <span class="source-link-ico">🔥</span>
-            <span class="source-link-text"><strong>Deltagamehub</strong><em>带百万级使用热度的改枪码中心</em></span>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="14" height="14" aria-hidden="true"><path d="M7 17L17 7M7 7h10v10"/></svg>
-          </a>
-        </div>
-      </section>
-
-      <section class="guncodes-toolbar">
-        <div class="guncodes-search">
-          <svg style="width:16px;height:16px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <circle cx="11" cy="11" r="8"/>
-            <path d="m21 21-4.3-4.3"/>
-          </svg>
-          <input type="text" id="gunCodeSearchInput" placeholder="搜索武器名 / 主播名 / 标签 / 改枪码..." autocomplete="off">
-        </div>
-        <div class="guncodes-filters">
-          <select id="weaponFilterSelect">
-            <option value="">全部武器</option>
-          </select>
-          <select id="streamerFilterSelect">
-            <option value="">全部主播</option>
-          </select>
-        </div>
-      </section>
-
-      <section class="guncodes-categories" id="gunCodeCategories">
-        <!-- 武器分类按钮由 JS 渲染 -->
-      </section>
-
-      <section class="guncodes-list-section">
-        <div class="guncodes-list-header">
-          <h3 class="section-title">改枪码列表</h3>
-          <span class="count-badge" id="gunCodesCount">0</span>
-        </div>
-        <div class="guncodes-grid" id="gunCodesGrid">
-          <!-- 改枪码卡片由 JS 渲染 -->
-        </div>
-      </section>
-    </div>
-
-    <footer class="footer">
-      <div class="tip" id="footerTip">
-        <span class="tip-icon">
-          <svg style="width:12px;height:12px;vertical-align:-1px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z"/>
-          </svg>
-        </span>
-        <span>首次使用：选择预设并配置按键，需要时点击“开启拦截”</span>
+        </section>
       </div>
-    </footer>
+
+      <!-- Tab 3: 改枪码（可通过扩展开关隐藏） -->
+      <div class="tab-content" id="tab-guncodes">
+        <section class="surface-card guncodes-header-compact">
+          <div class="guncodes-intro">
+            <div>
+              <span class="kicker">DELTA FORCE · S10</span>
+              <h2>改枪码中心</h2>
+            </div>
+            <div class="guncodes-stats" id="guncodesStats">
+              <span class="stat-chip"><strong id="totalCodesCount">0</strong> 条方案</span>
+              <span class="stat-chip"><strong id="totalWeaponsCount">0</strong> 把武器</span>
+              <span class="stat-chip"><strong id="totalStreamersCount">0</strong> 位来源</span>
+            </div>
+          </div>
+          <div class="source-nav-links">
+            <a class="source-link" href="https://sjz.upx8.com/gqm.html" target="_blank" rel="noopener noreferrer"
+               data-external-link="https://sjz.upx8.com/gqm.html"
+               onclick="window.__openExternalLink(this.dataset.externalLink, event);">
+              <span>外设编号数据库</span>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="13" height="13" aria-hidden="true"><path d="M7 17L17 7M7 7h10v10"/></svg>
+            </a>
+            <a class="source-link" href="https://deltagamehub.com/weapons/build-codes" target="_blank" rel="noopener noreferrer"
+               data-external-link="https://deltagamehub.com/weapons/build-codes"
+               onclick="window.__openExternalLink(this.dataset.externalLink, event);">
+              <span>Deltagamehub</span>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="13" height="13" aria-hidden="true"><path d="M7 17L17 7M7 7h10v10"/></svg>
+            </a>
+          </div>
+        </section>
+
+        <section class="guncodes-toolbar">
+          <div class="input-with-icon guncodes-search">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="8"/>
+              <path d="m21 21-4.3-4.3"/>
+            </svg>
+            <input type="text" id="gunCodeSearchInput" placeholder="搜索武器名、主播、标签或改枪码..." autocomplete="off">
+          </div>
+
+          <button type="button" class="pill-btn favorite-filter-btn" id="favoriteOnlyBtn" aria-pressed="false">
+            <span aria-hidden="true">★</span> 仅看收藏 <span id="favoriteCountBadge">0</span>
+          </button>
+
+          <div class="guncodes-filters">
+            <select id="weaponFilterSelect" aria-label="按武器筛选">
+              <option value="">全部武器</option>
+            </select>
+            <select id="streamerFilterSelect" aria-label="按主播或来源筛选">
+              <option value="">全部来源</option>
+            </select>
+            <button type="button" class="btn btn-ghost btn-sm" id="resetGunCodeFiltersBtn">重置筛选</button>
+          </div>
+        </section>
+
+        <section class="guncodes-categories" id="gunCodeCategories" aria-label="武器分类"></section>
+
+        <section class="guncodes-list-section">
+          <div class="block-heading">
+            <h3>精选改枪码</h3>
+            <span class="count-badge" id="gunCodesCount">0</span>
+          </div>
+          <div class="guncodes-grid" id="gunCodesGrid"></div>
+        </section>
+      </div>
+
+      <!-- Tab 4: 系统设置（双栏分组） -->
+      <div class="tab-content" id="tab-settings">
+        <div class="page-intro">
+          <div>
+            <span class="kicker">PREFERENCES</span>
+            <h2>系统设置</h2>
+          </div>
+          <p class="page-subtitle">按模块管理启动与托盘、悬浮窗外观、扩展工具与配置备份。</p>
+        </div>
+
+        <div class="settings-layout">
+          <aside class="settings-sidebar" role="tablist" aria-label="设置分组">
+            <button type="button" class="settings-nav-btn active" data-settings-section="general" role="tab" aria-selected="true">常规与托盘</button>
+            <button type="button" class="settings-nav-btn" data-settings-section="overlay" role="tab" aria-selected="false">桌面悬浮窗</button>
+            <button type="button" class="settings-nav-btn" data-settings-section="extensions" role="tab" aria-selected="false">扩展与备份</button>
+            <button type="button" class="settings-nav-btn" data-settings-section="about" role="tab" aria-selected="false">帮助与关于</button>
+          </aside>
+
+          <div class="settings-panels">
+            <!-- 分组 1：常规与托盘 -->
+            <div class="settings-panel active" data-settings-panel="general">
+              <section class="surface-card">
+                <div class="card-head-row">
+                  <div>
+                    <span class="kicker">STARTUP &amp; TRAY</span>
+                    <h3>启动与常驻行为</h3>
+                  </div>
+                </div>
+
+                <div class="setting-row">
+                  <div class="setting-info">
+                    <h4>开机自启</h4>
+                    <p>登录 Windows 时通过计划任务静默启动到托盘，减少 UAC 打扰</p>
+                  </div>
+                  <label class="switch">
+                    <input type="checkbox" id="autoStartToggle">
+                    <span class="slider"></span>
+                  </label>
+                </div>
+
+                <div class="setting-row">
+                  <div class="setting-info">
+                    <h4>关闭窗口时最小化到托盘</h4>
+                    <p>点击右上角关闭按钮后继续在后台保持拦截和游戏进程检测，避免误关</p>
+                  </div>
+                  <label class="switch">
+                    <input type="checkbox" id="closeToTrayToggle">
+                    <span class="slider"></span>
+                  </label>
+                </div>
+              </section>
+
+              <section class="surface-card subtle-card">
+                <span class="kicker">TRAY SHORTCUTS</span>
+                <h3>托盘右键快捷控制</h3>
+                <p class="card-copy">无需反复打开主窗口，右键点击右下角系统托盘图标即可完成以下操作：</p>
+                <div class="feature-chip-list">
+                  <span>实时状态与预设预览</span>
+                  <span>三档拦截模式切换</span>
+                  <span>快速切换所有预设</span>
+                  <span>开关桌面悬浮窗</span>
+                </div>
+              </section>
+            </div>
+
+            <!-- 分组 2：桌面悬浮窗 -->
+            <div class="settings-panel" data-settings-panel="overlay">
+              <section class="surface-card">
+                <div class="card-head-row">
+                  <div>
+                    <span class="kicker">OVERLAY</span>
+                    <h3>桌面悬浮窗</h3>
+                  </div>
+                  <span class="overlay-context-status" id="overlayContextStatus">等待状态</span>
+                </div>
+
+                <div class="setting-row">
+                  <div class="setting-info">
+                    <h4>启用桌面悬浮窗</h4>
+                    <p>在桌面、窗口化和无边框全屏游戏上显示时间与状态（支持穿透鼠标点击）</p>
+                  </div>
+                  <label class="switch">
+                    <input type="checkbox" id="overlayEnabledToggle">
+                    <span class="slider"></span>
+                  </label>
+                </div>
+
+                <div class="setting-row">
+                  <div class="setting-info">
+                    <h4>悬浮窗始终置顶</h4>
+                    <p>保持在普通窗口和无边框全屏游戏画面上方</p>
+                  </div>
+                  <label class="switch">
+                    <input type="checkbox" id="overlayTopmostToggle">
+                    <span class="slider"></span>
+                  </label>
+                </div>
+
+                <div class="setting-row">
+                  <div class="setting-info">
+                    <h4>通用模式显示拦截状态</h4>
+                    <p>仅显示时间时，在右上角附带当前防误触状态与预设名</p>
+                  </div>
+                  <label class="switch">
+                    <input type="checkbox" id="overlayShowStatusToggle">
+                    <span class="slider"></span>
+                  </label>
+                </div>
+
+                <!-- 三角洲专属悬浮模式（随扩展开关显示/隐藏） -->
+                <div class="overlay-content-module" id="deltaOverlayModule">
+                  <div class="overlay-content-heading">
+                    <div>
+                      <span class="kicker">DELTA FORCE</span>
+                      <h4>悬浮内容模式</h4>
+                    </div>
+                  </div>
+                  <div class="overlay-content-modes" role="radiogroup" aria-label="悬浮内容模式">
+                    <button type="button" data-overlay-mode="auto" role="radio" aria-checked="true">
+                      <strong>跟随预设</strong>
+                      <span>切到三角洲时显示密码</span>
+                    </button>
+                    <button type="button" data-overlay-mode="clock" role="radio" aria-checked="false">
+                      <strong>仅时间</strong>
+                      <span>隐藏密码信息</span>
+                    </button>
+                    <button type="button" data-overlay-mode="delta" role="radio" aria-checked="false">
+                      <strong>时间 + 密码</strong>
+                      <span>始终展示今日密码</span>
+                    </button>
+                  </div>
+                </div>
+
+                <div class="overlay-position-actions">
+                  <div class="position-left">
+                    <span class="overlay-position-label">快速位置</span>
+                    <div class="overlay-position-grid" aria-label="悬浮时钟快速位置">
+                      <button type="button" data-overlay-position="top-left" title="左上角" aria-label="左上角">↖</button>
+                      <button type="button" data-overlay-position="top-center" title="顶部居中" aria-label="顶部居中">↑</button>
+                      <button type="button" data-overlay-position="top-right" title="右上角" aria-label="右上角">↗</button>
+                      <button type="button" data-overlay-position="bottom-left" title="左下角" aria-label="左下角">↙</button>
+                      <button type="button" data-overlay-position="bottom-center" title="底部居中" aria-label="底部居中">↓</button>
+                      <button type="button" data-overlay-position="bottom-right" title="右下角" aria-label="右下角">↘</button>
+                    </div>
+                  </div>
+                  <button type="button" class="btn btn-secondary btn-sm" id="adjustOverlayPositionBtn">拖动微调位置</button>
+                </div>
+
+                <div class="overlay-appearance-controls" id="overlayAppearanceControls">
+                  <label>
+                    <span>背景深浅 <output id="overlayLightnessValue">27</output></span>
+                    <input type="range" id="overlayLightnessRange" min="8" max="52" step="1" value="27">
+                  </label>
+                  <label>
+                    <span>背景透明度 <output id="overlayOpacityValue">78%</output></span>
+                    <input type="range" id="overlayOpacityRange" min="35" max="95" step="1" value="78">
+                  </label>
+                </div>
+              </section>
+            </div>
+
+            <!-- 分组 3：扩展与备份 -->
+            <div class="settings-panel" data-settings-panel="extensions">
+              <section class="surface-card">
+                <div class="card-head-row">
+                  <div>
+                    <span class="kicker">EXTENSIONS</span>
+                    <h3>游戏扩展模块</h3>
+                  </div>
+                </div>
+                <div class="setting-row">
+                  <div class="setting-info">
+                    <h4>三角洲行动工具箱</h4>
+                    <p>包含「改枪码中心」导航页与悬浮窗「今日密码」显示选项；关闭后界面更纯净通用</p>
+                  </div>
+                  <label class="switch">
+                    <input type="checkbox" id="deltaToolsToggle">
+                    <span class="slider"></span>
+                  </label>
+                </div>
+              </section>
+
+              <section class="surface-card">
+                <div class="card-head-row">
+                  <div>
+                    <span class="kicker">BACKUP</span>
+                    <h3>配置导入与导出</h3>
+                  </div>
+                </div>
+                <p class="card-copy">导出可完整备份所有个人预设、屏蔽规则、扩展偏好与收藏的改枪码。导入将覆盖当前对应项。</p>
+                <div class="config-actions">
+                  <button type="button" class="btn btn-secondary" id="exportConfigBtn">导出配置文件</button>
+                  <button type="button" class="btn btn-secondary" id="importConfigBtn">导入配置文件</button>
+                </div>
+              </section>
+            </div>
+
+            <!-- 分组 4：帮助与关于 -->
+            <div class="settings-panel" data-settings-panel="about">
+              <section class="surface-card about-card">
+                <div class="about-top">
+                  <div class="logo-icon about-logo">
+                    <img src="../../assets/app-icon.png" alt="键控图标">
+                  </div>
+                  <div>
+                    <span class="kicker">KEYCONTROL</span>
+                    <h3 id="appVersionText">键控</h3>
+                    <p class="card-copy">基于 Windows 低级键盘钩子打造的通用游戏防误触工具，极简安静，只拦你指定的按键。</p>
+                  </div>
+                </div>
+                <div class="author-info">
+                  <div><span>开发者</span><strong>withsmile</strong></div>
+                  <div><span>联系邮箱</span><strong>2965866014@qq.com</strong></div>
+                </div>
+              </section>
+
+              <details class="accordion-card">
+                <summary>快速上手与操作说明</summary>
+                <div class="accordion-body">
+                  <ol class="usage-guide">
+                    <li><strong>选择或创建预设</strong>：内置 CS2、无畏契约、Apex Legends、三角洲行动、永劫无间等常见游戏模板，也可新增个人预设并绑定任意游戏 `.exe` 进程。</li>
+                    <li><strong>配置防误触规则</strong>：在「按键配置」页点击虚拟键帽或常用快捷开关，支持单键录入与组合键捕获。</li>
+                    <li><strong>按需切换模式</strong>：顶部控制栏和右下角托盘菜单均支持「开启拦截 / 游戏运行时 / 关闭拦截」。</li>
+                    <li><strong>系统预设只读保护</strong>：修改内置预设时会自动提示复制为个人预设，避免误覆盖默认规则。</li>
+                  </ol>
+                </div>
+              </details>
+
+              <details class="accordion-card">
+                <summary>独占全屏显示（Xbox Game Bar「今日密码」小组件）</summary>
+                <div class="accordion-body">
+                  <p class="card-copy">桌面悬浮窗适用于桌面、窗口化与无边框全屏。若在独占全屏下查看今日密码，请按 <code>Win + G</code> 打开 Game Bar 小组件菜单，找到「今日密码」并固定图钉。使用期间保持键控在后台运行即可自动同步（关闭桌面悬浮窗不影响同步）。</p>
+                </div>
+              </details>
+
+              <details class="accordion-card">
+                <summary>隐私与兼容性说明</summary>
+                <div class="accordion-body">
+                  <p class="card-copy">按键拦截、进程名称检测和配置保存均在本机完成，不会记录按键内容，也不会上传个人配置。支持 Windows 10/11 x64；由于系统安全限制，<code>Ctrl+Alt+Del</code>、登录界面与 UAC 安全桌面无法被拦截。游戏以管理员权限运行时，请保持键控同样具有管理员权限。</p>
+                </div>
+              </details>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
   </div>
 
+  <!-- 新增 / 编辑预设弹窗（支持进程绑定与运行中程序拾取） -->
   <dialog class="preset-dialog" id="presetDialog">
     <form class="preset-dialog-form" id="presetForm">
       <div class="preset-dialog-header">
         <h3 id="presetDialogTitle">新增预设</h3>
         <button type="button" class="dialog-close" id="presetDialogClose" aria-label="关闭">×</button>
       </div>
+
       <label class="dialog-field">
         <span>预设名称</span>
-        <input type="text" id="presetNameInput" maxlength="40" required autocomplete="off">
+        <input type="text" id="presetNameInput" maxlength="40" placeholder="例如：黑神话悟空 / 剪辑防误触" required autocomplete="off">
       </label>
+
       <label class="dialog-field">
         <span>说明</span>
-        <textarea id="presetDescriptionInput" maxlength="120" rows="3"></textarea>
+        <textarea id="presetDescriptionInput" maxlength="120" rows="2" placeholder="可选，简要说明适用场景"></textarea>
       </label>
+
+      <div class="dialog-field">
+        <div class="field-label-row">
+          <span>关联游戏进程（可选，用于“游戏运行时”自动拦截）</span>
+          <button type="button" class="inline-link-btn" id="pickProcessBtn">从运行中程序选择</button>
+        </div>
+        <input type="text" id="presetProcessNamesInput" placeholder="例如：cs2.exe, r5apex.exe（多个用逗号分隔）" autocomplete="off">
+        <span class="dialog-field-help">填写真实游戏主进程名（如 Game.exe），无需填写启动器路径。</span>
+
+        <div class="process-picker-panel" id="processPickerPanel" hidden>
+          <div class="process-picker-toolbar">
+            <input type="text" id="processPickerSearch" placeholder="搜索进程名..." autocomplete="off">
+            <label class="picker-toggle">
+              <input type="checkbox" id="showSystemProcessesToggle">
+              <span>显示系统进程</span>
+            </label>
+            <button type="button" class="btn btn-secondary btn-xs" id="refreshProcessesBtn">刷新</button>
+          </div>
+          <div class="process-picker-list" id="processPickerList">
+            <div class="picker-empty">点击“从运行中程序选择”加载列表</div>
+          </div>
+        </div>
+      </div>
+
       <label class="dialog-check" id="presetRulesOption">
         <input type="checkbox" id="presetUseCurrentRules">
-        <span>使用当前按键配置</span>
+        <span>同时将当前页面的按键规则写入此预设</span>
       </label>
+
       <div class="preset-dialog-actions">
-        <button type="button" class="preset-btn" id="presetCancelBtn">取消</button>
-        <button type="submit" class="preset-btn preset-btn-primary" id="presetSubmitBtn">创建</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="presetCancelBtn">取消</button>
+        <button type="submit" class="btn btn-primary btn-sm" id="presetSubmitBtn">创建</button>
       </div>
     </form>
   </dialog>
@@ -465,8 +609,8 @@
         <p>删除后无法恢复。若该预设正在使用，将自动切换到“基础Win键锁定”。</p>
       </div>
       <div class="preset-dialog-actions">
-        <button type="button" class="preset-btn" id="deletePresetCancelBtn">取消</button>
-        <button type="button" class="preset-btn preset-btn-danger" id="deletePresetConfirmBtn">删除</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="deletePresetCancelBtn">取消</button>
+        <button type="button" class="btn btn-danger btn-sm" id="deletePresetConfirmBtn">确认删除</button>
       </div>
     </div>
   </dialog>
@@ -474,16 +618,16 @@
   <dialog class="preset-dialog confirmation-dialog" id="clearConfigDialog">
     <div class="preset-dialog-form">
       <div class="preset-dialog-header">
-        <h3>清空所有配置</h3>
+        <h3>清空当前规则</h3>
         <button type="button" class="dialog-close" id="clearConfigDialogClose" aria-label="关闭">×</button>
       </div>
       <div class="confirmation-copy">
         <strong>确定要清空所有屏蔽按键吗？</strong>
-        <p>此操作将移除当前配置中的所有单键和组合键，且无法撤销。</p>
+        <p>此操作将移除当前配置中的所有单键和组合键。</p>
       </div>
       <div class="preset-dialog-actions">
-        <button type="button" class="preset-btn" id="clearConfigCancelBtn">取消</button>
-        <button type="button" class="preset-btn preset-btn-danger" id="clearConfigConfirmBtn">确认清空</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="clearConfigCancelBtn">取消</button>
+        <button type="button" class="btn btn-danger btn-sm" id="clearConfigConfirmBtn">确认清空</button>
       </div>
     </div>
   </dialog>
@@ -495,12 +639,12 @@
       </div>
       <div class="confirmation-copy">
         <strong>是否保存本次修改？</strong>
-        <p>选择“不保存”将恢复当前个人预设上次保存的按键和组合键。</p>
+        <p>选择“不保存”将恢复上次保存的按键与组合键规则。</p>
       </div>
       <div class="preset-dialog-actions">
-        <button type="button" class="preset-btn" id="unsavedConfigCancelBtn">取消</button>
-        <button type="button" class="preset-btn" id="unsavedConfigDiscardBtn">不保存</button>
-        <button type="button" class="preset-btn preset-btn-primary" id="unsavedConfigSaveBtn">保存配置</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="unsavedConfigCancelBtn">取消</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="unsavedConfigDiscardBtn">不保存</button>
+        <button type="button" class="btn btn-primary btn-sm" id="unsavedConfigSaveBtn">保存配置</button>
       </div>
     </div>
   </dialog>
@@ -513,11 +657,11 @@
       </div>
       <div class="key-capture-panel">
         <span class="capture-indicator" aria-hidden="true"></span>
-        <strong id="comboCaptureStatus">等待组合键...</strong>
-        <button type="button" class="preset-btn" id="recaptureComboBtn">重新录入</button>
+        <strong id="comboCaptureStatus">等待按下组合键...</strong>
+        <button type="button" class="btn btn-secondary btn-xs" id="recaptureComboBtn">重新录入</button>
       </div>
       <fieldset class="modifier-fieldset">
-        <legend>修饰键</legend>
+        <legend>或手动选择修饰键</legend>
         <div class="modifier-options">
           <label><input type="checkbox" name="comboModifier" value="ctrl"><span>Ctrl</span></label>
           <label><input type="checkbox" name="comboModifier" value="alt"><span>Alt</span></label>
@@ -530,8 +674,8 @@
         <select id="comboKeySelect" required></select>
       </label>
       <div class="preset-dialog-actions">
-        <button type="button" class="preset-btn" id="comboCancelBtn">取消</button>
-        <button type="submit" class="preset-btn preset-btn-primary">添加</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="comboCancelBtn">取消</button>
+        <button type="submit" class="btn btn-primary btn-sm">添加组合键</button>
       </div>
     </form>
   </dialog>
@@ -544,16 +688,16 @@
       </div>
       <div class="key-capture-stage">
         <span class="capture-indicator" aria-hidden="true"></span>
-        <strong id="keyCaptureStatus">等待按键...</strong>
+        <strong id="keyCaptureStatus">请按下需要屏蔽或解除的按键...</strong>
       </div>
       <div class="preset-dialog-actions">
-        <button type="button" class="preset-btn" id="keyCaptureCancelBtn">取消</button>
-        <button type="submit" class="preset-btn preset-btn-primary" id="keyCaptureConfirmBtn" disabled>添加屏蔽</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="keyCaptureCancelBtn">取消</button>
+        <button type="submit" class="btn btn-primary btn-sm" id="keyCaptureConfirmBtn" disabled>添加屏蔽</button>
       </div>
     </form>
   </dialog>
 
-  <div class="toast" id="toast"></div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <script>
     // 兼容浏览器预览 & Electron 桌面版的外链统一跳转
@@ -568,7 +712,6 @@
           return false;
         }
       } catch (_) {}
-      // 浏览器环境：新标签打开
       try {
         const w = window.open(url, '_blank', 'noopener,noreferrer');
         if (!w) location.href = url;

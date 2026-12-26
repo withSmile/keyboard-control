@@ -1,10 +1,11 @@
-Add-Type -AssemblyName System.Drawing
+﻿Add-Type -AssemblyName System.Drawing
 $ErrorActionPreference = 'Stop'
 
 $projectRoot = Split-Path -Parent $PSScriptRoot
 $sourcePath = Join-Path $projectRoot 'assets\app-icon-source.png'
 $pngPath = Join-Path $projectRoot 'assets\app-icon.png'
 $icoPath = Join-Path $projectRoot 'assets\app-icon.ico'
+$pngOutputSize = 512
 $sizes = @(256, 128, 64, 48, 32, 16)
 
 function New-RoundedRectanglePath {
@@ -28,8 +29,12 @@ if (-not (Test-Path -LiteralPath $sourcePath)) {
 }
 
 $source = [System.Drawing.Image]::FromFile($sourcePath)
-$canvasSize = [Math]::Min($source.Width, $source.Height)
-$canvas = New-Object System.Drawing.Bitmap($canvasSize, $canvasSize, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
+$cropSize = [Math]::Min($source.Width, $source.Height)
+$cropX = [int](($source.Width - $cropSize) / 2)
+$cropY = [int](($source.Height - $cropSize) / 2)
+$sourceRect = [System.Drawing.Rectangle]::new($cropX, $cropY, $cropSize, $cropSize)
+
+$canvas = New-Object System.Drawing.Bitmap($pngOutputSize, $pngOutputSize, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
 $graphics = [System.Drawing.Graphics]::FromImage($canvas)
 $graphics.Clear([System.Drawing.Color]::Transparent)
 $graphics.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
@@ -37,18 +42,19 @@ $graphics.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::High
 $graphics.PixelOffsetMode = [System.Drawing.Drawing2D.PixelOffsetMode]::HighQuality
 $graphics.CompositingQuality = [System.Drawing.Drawing2D.CompositingQuality]::HighQuality
 
-$margin = [float]($canvasSize * 0.038)
-$borderWidth = [float][Math]::Max(2, $canvasSize * 0.014)
-$contentSize = [float]($canvasSize - 2 * $margin)
+$margin = [float]($pngOutputSize * 0.03)
+$borderWidth = [float][Math]::Max(1.5, $pngOutputSize * 0.004)
+$contentSize = [float]($pngOutputSize - 2 * $margin)
 $bounds = [System.Drawing.RectangleF]::new($margin, $margin, $contentSize, $contentSize)
-$radius = [float]($canvasSize * 0.18)
+$radius = [float]($pngOutputSize * 0.22)
 $roundedPath = New-RoundedRectanglePath -Rectangle $bounds -Radius $radius
 
 $graphics.SetClip($roundedPath)
-$graphics.DrawImage($source, $bounds)
+$graphics.DrawImage($source, $bounds, $sourceRect, [System.Drawing.GraphicsUnit]::Pixel)
 $graphics.ResetClip()
 
-$borderColor = [System.Drawing.Color]::FromArgb(255, 251, 122, 27)
+# 克制的半透明玻璃高光细边，适配深色与浅色背景
+$borderColor = [System.Drawing.Color]::FromArgb(46, 255, 255, 255)
 $borderPen = New-Object System.Drawing.Pen($borderColor, $borderWidth)
 $borderPen.Alignment = [System.Drawing.Drawing2D.PenAlignment]::Inset
 $graphics.DrawPath($borderPen, $roundedPath)
@@ -116,6 +122,6 @@ $writer.Dispose()
 $stream.Dispose()
 foreach ($image in $images) { $image.Dispose() }
 
-Write-Host "Rounded PNG created: $pngPath"
+Write-Host "Rounded 512px PNG created: $pngPath"
 Write-Host "Multi-size ICO created: $icoPath"
 Write-Host "Sizes included: $($sizes -join ', ')"

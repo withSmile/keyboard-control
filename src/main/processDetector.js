@@ -67,6 +67,66 @@ function parseTaskList(output) {
   return processes;
 }
 
+const SYSTEM_PROCESS_EXCLUSIONS = new Set([
+  'svchost.exe',
+  'csrss.exe',
+  'smss.exe',
+  'wininit.exe',
+  'winlogon.exe',
+  'services.exe',
+  'lsass.exe',
+  'dwm.exe',
+  'conhost.exe',
+  'fontdrvhost.exe',
+  'taskhostw.exe',
+  'tasklist.exe',
+  'runtimebroker.exe',
+  'searchhost.exe',
+  'searchapp.exe',
+  'searchindexer.exe',
+  'sihost.exe',
+  'ctfmon.exe',
+  'shellexperiencehost.exe',
+  'startmenuexperiencehost.exe',
+  'applicationframehost.exe',
+  'explorer.exe',
+  'dllhost.exe',
+  'wmiprvse.exe',
+  'audiodg.exe',
+  'spoolsv.exe',
+  'systemsettings.exe',
+  'textinputhost.exe',
+  'widgetservice.exe',
+  'widgets.exe',
+  'smartscreen.exe',
+  'securityhealthservice.exe',
+  'securityhealthsystray.exe',
+  'msmpeng.exe',
+  'nissrv.exe',
+  'aggregatorhost.exe',
+  'memory compression',
+  'keyboardhookhost.exe',
+  'electron.exe',
+  '哨兵.exe',
+  '键控.exe'
+]);
+
+/**
+ * 过滤掉常见 Windows 系统后台进程与自身进程，返回适合绑定为游戏目标的进程列表
+ */
+function filterSelectableProcesses(processes) {
+  const unique = new Map();
+  for (const item of processes || []) {
+    const clean = String(item || '').trim();
+    if (!clean) continue;
+    const normalized = normalizeProcessName(clean);
+    if (!normalized.endsWith('.exe')) continue;
+    if (SYSTEM_PROCESS_EXCLUSIONS.has(normalized)) continue;
+    if (!unique.has(normalized)) unique.set(normalized, clean);
+  }
+  return [...unique.values()].sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase()));
+}
+
 async function getAllRunningProcesses() {
   const processes = parseTaskList(await queryTaskList());
   return [...new Set(processes)].sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase()));
@@ -166,6 +226,7 @@ module.exports = {
   getCurrentStatus,
   isGameRunning,
   getAllRunningProcesses,
+  filterSelectableProcesses,
   parseTaskList,
   findMatchingProcess
 };
